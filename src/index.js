@@ -1,5 +1,6 @@
 import { initDatabase, weeklyCleanup, getMetricsHistory, clearHistory } from './database/schema.js';
 import { checkOfflineNodes, checkExpiringServers, checkResourceAlerts } from './services/notification.js';
+import { checkPeriodicTrafficResets } from './utils/traffic.js';
 import { updateDatabase } from './database/updateDatabase.js';
 import { handleAdminAPI } from './handlers/admin.js';
 import { serveFrontend } from './handlers/frontend.js';
@@ -14,6 +15,7 @@ import { AppError, createSuccessResponse, createUnauthorizedResponse, createBadR
 import { verifyTurnstileToken } from './utils/common.js';
 import { getCorsAllowedOrigins, createOptionsResponse, applyCors } from './utils/cors.js';
 import { getRemoteVersion } from './utils/version.js';
+import { queryExtendedLatencyHistory, resolveLatencyAnalyticsConfig, LATENCY_HISTORY_COLUMNS } from './utils/latencyAnalytics.js';
 import {
   HISTORY_ALL_QUERY_COLUMNS
 } from './utils/historyFields.js';
@@ -104,7 +106,7 @@ async function isTurnstileVerified(request, env, sys) {
 async function fetchHistoryData(env, request, id, hours, columns, sys = null) {
   if (!id) return createBadRequestResponse('Missing ID');
 
-  const ALLOWED_HOURS = [0.167, 0.5, 1, 6, 12, 24, 48, 96, 168];
+  const ALLOWED_HOURS = [0.167, 0.5, 1, 6, 12, 24, 48, 96, 168, 336, 720];
   if (!ALLOWED_HOURS.includes(hours)) {
     return createBadRequestResponse('Invalid hours parameter');
   }
@@ -126,6 +128,35 @@ async function fetchHistoryData(env, request, id, hours, columns, sys = null) {
   
   const server = await getServerDetail(env.DB, id, canViewPrivate);
   if (!server) return createNotFoundResponse();
+
+  // >7 天：仅延迟/丢包从 Workers Analytics Engine 读取
+  if (hours > 168) {
+    const extLongPoints = Number(normalizeLongHistoryPoints(sys.long_history_points));
+    const extKey = `ae:${columns}`;
+    const extCached = getMetricsHistoryCache(id, hours, extKey, extLongPoints);
+    if (extCached && Date.now() - extCached.timestamp < getCacheDuration(hours)) {
+      return createSuccessResponse(extCached.data, { 'X-Cache': 'HIT' });
+    }
+    try {
+      const rows = await queryExtendedLatencyHistory({
+        env, sys, serverId: id, hours, server,
+        longHistoryPoints: extLongPoints,
+        d1FallbackLoader: ({ columns: cols, hours: h, longHistoryPoints }) =>
+          getMetricsHistory(env.DB, id, h, cols, server, longHistoryPoints)
+      });
+      const sanitizedExt = rows.map(omitNullLossProbeFields);
+      setMetricsHistoryCache(id, hours, extKey, sanitizedExt, extLongPoints);
+      return createSuccessResponse(sanitizedExt, { 'X-Cache': 'MISS' });
+    } catch (e) {
+      if (e?.code === 'LATENCY_AE_AUTH_REQUIRED' || e?.code === 'LATENCY_AE_AUTH_FAILED' || e?.code === 'LATENCY_AE_QUERY_FAILED') {
+        return new Response(JSON.stringify({ message: e.message }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      throw e;
+    }
+  }
   
   // 最多查询7天数据
   const clampedHours = Math.min(hours, 168);
@@ -344,6 +375,7 @@ export default {
           turnstile_verified: turnstileVerified,
           frontend_ws_timeout_minutes: Number(normalizeFrontendWsTimeoutMinutes(sys.frontend_ws_timeout_minutes)),
           long_history_points: Number(normalizeLongHistoryPoints(sys.long_history_points)),
+          latency_extended_history: resolveLatencyAnalyticsConfig(env, sys).queryReady,
           latency_window: {
             points: DASHBOARD_LATENCY_WINDOW_POINTS,
             hours: DASHBOARD_LATENCY_WINDOW_HOURS
@@ -494,6 +526,8 @@ export default {
         await weeklyCleanup(env.DB);
         debug('[Cron] 每周数据清理任务完成');
       }
+      debug('[Cron] 检查自定义流量周期自动重置');
+      await checkPeriodicTrafficResets(env, { now: now.getTime(), ctx });
       debug('[Cron] 检查是否到达服务器到期检测时间');
       await checkExpiringServers(env.DB, { scheduled: true, now: now.getTime() });
     }else if(env.DEBUG == 1){

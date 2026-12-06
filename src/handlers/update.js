@@ -1,6 +1,12 @@
 import { saveMetricsHistory } from '../database/schema.js';
+import { writeLatencyAnalyticsPoint } from '../utils/latencyAnalytics.js';
 import { getServerDetail, clearServerDetailCache, patchServerDetailCache } from '../utils/cache.js';
 import { evaluateTrafficAlert } from '../services/notification.js';
+import {
+  ensureServerTrafficPeriod,
+  maskMetricsMonthlyTraffic,
+  maskSamplesMonthlyTraffic
+} from '../utils/traffic.js';
 import {
   DISK_IO_FIELD_TO_COLUMN,
   DISK_IO_METRIC_FIELDS,
@@ -703,9 +709,12 @@ async function handleUpdateCore(request, env, ctx, discovery, authState = null) 
         return createBadRequestResponse('Invalid correction');
       }
 
+      const resetPendingSetClause = Number(serverDetail.traffic_reset_pending) === 1
+        ? ', traffic_reset_pending = 0'
+        : '';
       await env.DB.prepare(`
         UPDATE servers
-        SET rx_correction = NULL, tx_correction = NULL
+        SET rx_correction = NULL, tx_correction = NULL${resetPendingSetClause}
         WHERE id = ?
           AND (rx_correction IS NOT NULL OR tx_correction IS NOT NULL)
           AND ABS(COALESCE(rx_correction, 0) - ?) < 0.000001
@@ -731,8 +740,8 @@ async function handleUpdateCore(request, env, ctx, discovery, authState = null) 
       return createBadRequestResponse('Missing history_partition_id');
     }
 
-    const samples = normalizeMetricSamples(data);
-    if (samples.length === 0) {
+    const rawSamples = normalizeMetricSamples(data);
+    if (rawSamples.length === 0) {
       logUpdateBadRequest('Missing metrics', {
         id,
         has_metrics: !!data.metrics,
@@ -742,12 +751,23 @@ async function handleUpdateCore(request, env, ctx, discovery, authState = null) 
       return createBadRequestResponse('Missing metrics');
     }
 
+    const periodState = await ensureServerTrafficPeriod(env, serverDetail, {
+      ctx,
+      notifyAgent: true
+    });
+    const samples = periodState.maskPendingReset
+      ? maskSamplesMonthlyTraffic(rawSamples)
+      : rawSamples;
+    const effectiveData = periodState.maskPendingReset && data?.metrics && typeof data.metrics === 'object'
+      ? { ...data, metrics: maskMetricsMonthlyTraffic(data.metrics) }
+      : data;
+
     // 获取最后一条插入（如果是批量数据，取最后一个样本）
     const latestSample = samples[samples.length - 1];
-    const latestMetrics = getReportMetrics(data, latestSample);
+    const latestMetrics = getReportMetrics(effectiveData, latestSample);
     // 探针没探到公网 IP（ip_v4/ip_v6 均为空或 "0"）时，用本次连接的来源 IP 补位，
     // 按地址族写入对应字段；只作用于落库的指标，广播 payload 本就不含 ip 字段。
-    const historyMetrics = applyRequestIpFallback(getHistoryMetrics(data, samples, latestSample), request);
+    const historyMetrics = applyRequestIpFallback(getHistoryMetrics(effectiveData, samples, latestSample), request);
     await saveMetricsHistory(
       env.DB,
       id,
@@ -757,6 +777,8 @@ async function handleUpdateCore(request, env, ctx, discovery, authState = null) 
       latestSample.ts,
       agentVersion
     );
+    // 延迟/丢包同步写入 Workers Analytics Engine（未绑定时为空操作，不占用 D1 配额）
+    writeLatencyAnalyticsPoint(env, id, historyMetrics, latestSample.ts);
 
     const broadcastSamples = toBroadcastSamples(id, samples, regionCode, agentVersion, latestMetrics);
     cacheLatestReportUpdate(id, broadcastSamples, Date.now());

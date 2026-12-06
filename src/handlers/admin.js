@@ -3,7 +3,15 @@ import { getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, clearServersListCache } from '../utils/cache.js';
 import { clearAppearanceSettingsCache, isValidThemeOptions, isWssReportConfigured, isWssReportEnabled, normalizeBooleanSetting, normalizeDefaultLanguage, normalizeDisplayMode, normalizeExpireNotificationTime, normalizeExpireReminder, normalizeFrontendWsTimeoutMinutes, normalizeLongHistoryPoints, normalizeNotificationLanguage, normalizeNotificationTemplate, normalizeNotificationTimezone, normalizeNotificationWebhookBody, normalizeNotificationWebhookFormat, normalizeNotificationWebhookHeaders, normalizeNotificationWebhookMethod, normalizePreferredTheme, normalizeResourceAlertRules, normalizeTgNotify, normalizeWssReportHours, saveSiteOptions, saveAppearanceOptions, saveThemeOptions, validateAppPassword, validateUserAgent, SITE_FIELDS, APPEARANCE_FIELDS, IMPORTABLE_SITE_FIELDS, IMPORTABLE_APPEARANCE_FIELDS, loadSiteSettings, loadAppearanceOptions } from '../utils/settings.js';
 import { mergeMetricsIntoServer } from '../utils/metrics.js';
-import { normalizePctOrNull } from '../utils/traffic.js';
+import {
+  isWorkerManagedTrafficResetMode,
+  normalizePctOrNull,
+  normalizeTrafficAnchorDate,
+  normalizeTrafficResetDays,
+  normalizeTrafficResetMode,
+  resolveTrafficCycleWindow,
+  validateServerTrafficResetConfig
+} from '../utils/traffic.js';
 import { verifyTurnstileToken, hashPassword } from '../utils/common.js';
 import { AppError, createSuccessResponse, createBadRequestResponse, createUnauthorizedResponse, createErrorResponse } from '../utils/errors.js';
 import { addServerColumns } from '../database/updateDatabase.js';
@@ -30,10 +38,10 @@ const IMPORT_SERVER_SQL = `
   )
   INSERT INTO servers (id, name, server_group, region, tags, note, price, billing_cycle, auto_renewal,
     currency, expire_date,
-    traffic_limit, traffic_calc_type, "interface", reset_day, collect_interval, report_interval, wss_report_interval, connection_mode, ping_mode,
+    traffic_limit, traffic_calc_type, "interface", reset_day, traffic_reset_mode, traffic_reset_days, traffic_reset_anchor, collect_interval, report_interval, wss_report_interval, connection_mode, ping_mode,
     auto_update, custom_ct, custom_cu, custom_cm, custom_bd, node_1, node_2, node_3, node_4, rx_correction, tx_correction,
     offline_notify_disabled, is_hidden, sort_order, history_partition_id, timestamp, traffic_alert_percent)
-  SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, pid, ?, ?
+  SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, pid, ?, ?
   FROM next
   WHERE pid IS NOT NULL
 `;
@@ -1154,16 +1162,19 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
       });
     }
     else if (data.action === 'edit') {
-      const { id, name, server_group, region, tags, note, price, billing_cycle, auto_renewal, currency, expire_date, traffic_limit, traffic_calc_type, traffic_alert_percent, interface: networkInterfaceInput, reset_day, collect_interval, report_interval, wss_report_interval, connection_mode, ping_mode, auto_update, custom_ct, custom_cu, custom_cm, custom_bd, node_1, node_2, node_3, node_4, rx_correction, tx_correction, offline_notify_disabled, is_hidden } = data;
+      const { id, name, server_group, region, tags, note, price, billing_cycle, auto_renewal, currency, expire_date, traffic_limit, traffic_calc_type, traffic_alert_percent, interface: networkInterfaceInput, reset_day, traffic_reset_mode, traffic_reset_days, traffic_reset_anchor, collect_interval, report_interval, wss_report_interval, connection_mode, ping_mode, auto_update, custom_ct, custom_cu, custom_cm, custom_bd, node_1, node_2, node_3, node_4, rx_correction, tx_correction, offline_notify_disabled, is_hidden } = data;
       if (!id || !isValidUUID(id)) {
         return createBadRequestResponse('invalidServerId');
       }
       const effectiveConnectionMode = isWssReportConfigured(sys) ? connection_mode : 'http';
+      const normalizedResetDayInput = reset_day === undefined || reset_day === null || reset_day === ''
+        ? 1
+        : reset_day;
       const agentConfigResult = validateAgentConfigInput({
         collect_interval,
         report_interval,
         wss_report_interval,
-        reset_day,
+        reset_day: normalizedResetDayInput,
         connection_mode: effectiveConnectionMode,
         ping_mode
       });
@@ -1205,11 +1216,34 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
         currency,
         expire_date
       });
-      
-      try {
-        await env.DB.prepare(`
+
+      const trafficResetValidation = validateServerTrafficResetConfig({
+        traffic_reset_mode,
+        traffic_reset_days,
+        traffic_reset_anchor,
+        expire_date: billingData.expire_date
+      });
+      if (!trafficResetValidation.valid) {
+        return createBadRequestResponse(trafficResetValidation.error);
+      }
+
+      let nextTrafficPeriodStart = '';
+      if (isWorkerManagedTrafficResetMode(trafficResetValidation.mode)) {
+        const cycleWindow = resolveTrafficCycleWindow({
+          traffic_reset_mode: trafficResetValidation.mode,
+          traffic_reset_days: trafficResetValidation.resetDays,
+          traffic_reset_anchor: trafficResetValidation.anchorDate,
+          expire_date: billingData.expire_date,
+          billing_cycle: billingData.billing_cycle
+        }, {
+          timezone: sys?.notification_timezone || 'UTC'
+        });
+        nextTrafficPeriodStart = cycleWindow?.periodStart || '';
+      }
+
+      const runEditUpdate = () => env.DB.prepare(`
           UPDATE servers
-          SET name = ?, server_group = ?, region = ?, tags = ?, note = ?, price = ?, billing_cycle = ?, auto_renewal = ?, currency = ?, expire_date = ?, traffic_limit = ?, traffic_calc_type = ?, "interface" = ?, reset_day = ?, collect_interval = ?, report_interval = ?, wss_report_interval = ?, connection_mode = ?, ping_mode = ?, auto_update = ?, custom_ct = ?, custom_cu = ?, custom_cm = ?, custom_bd = ?, node_1 = ?, node_2 = ?, node_3 = ?, node_4 = ?, rx_correction = ?, tx_correction = ?, offline_notify_disabled = ?, is_hidden = ?, traffic_alert_percent = ?
+          SET name = ?, server_group = ?, region = ?, tags = ?, note = ?, price = ?, billing_cycle = ?, auto_renewal = ?, currency = ?, expire_date = ?, traffic_limit = ?, traffic_calc_type = ?, "interface" = ?, reset_day = ?, traffic_reset_mode = ?, traffic_reset_days = ?, traffic_reset_anchor = ?, traffic_period_start = ?, traffic_reset_pending = 0, collect_interval = ?, report_interval = ?, wss_report_interval = ?, connection_mode = ?, ping_mode = ?, auto_update = ?, custom_ct = ?, custom_cu = ?, custom_cm = ?, custom_bd = ?, node_1 = ?, node_2 = ?, node_3 = ?, node_4 = ?, rx_correction = ?, tx_correction = ?, offline_notify_disabled = ?, is_hidden = ?, traffic_alert_percent = ?
           WHERE id = ?
         `).bind(
           name || '',
@@ -1226,6 +1260,10 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
           traffic_calc_type || 'total',
           networkInterfaces.value,
           normalizedAgentConfig.reset_day,
+          trafficResetValidation.mode,
+          trafficResetValidation.resetDays,
+          trafficResetValidation.anchorDate,
+          nextTrafficPeriodStart,
           normalizedAgentConfig.collect_interval,
           normalizedAgentConfig.report_interval,
           normalizedAgentConfig.wss_report_interval,
@@ -1247,8 +1285,20 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
           normalizePctOrNull(traffic_alert_percent),
           id
         ).run();
+
+      try {
+        await runEditUpdate();
       } catch (e) {
-        return handleServerMutationError(env.DB, e, 'serverUpdateFailed');
+        if (isMissingColumnError(e)) {
+          try {
+            await addServerColumns(env.DB);
+            await runEditUpdate();
+          } catch (retryError) {
+            return handleServerMutationError(env.DB, retryError, 'serverUpdateFailed');
+          }
+        } else {
+          return handleServerMutationError(env.DB, e, 'serverUpdateFailed');
+        }
       }
       
       clearServersListCache();
@@ -1377,6 +1427,9 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
             server.traffic_calc_type || 'total',
             networkInterfaces.value,
             server.reset_day ?? 1,
+            normalizeTrafficResetMode(server.traffic_reset_mode),
+            normalizeTrafficResetDays(server.traffic_reset_days),
+            normalizeTrafficAnchorDate(server.traffic_reset_anchor),
             server.collect_interval ?? 0,
             server.report_interval ?? 60,
             normalizeWssReportInterval(server.wss_report_interval),

@@ -286,6 +286,9 @@
         :node-4="node4"
         :network-interface="networkInterface"
         :reset-day="resetDay"
+        :traffic-reset-mode="copyTrafficResetMode"
+        :traffic-reset-days="copyTrafficResetDays"
+        :traffic-reset-anchor="copyTrafficResetAnchor"
         :rx-correction="rxCorrection"
         :tx-correction="txCorrection"
         :auto-update="autoUpdate"
@@ -643,6 +646,14 @@ import { FRONTEND_WS_TIMEOUT_MINUTES_MAX, HISTORY, STORAGE } from '../../utils/c
 import { usePasswordVisibility } from '../../composables/usePasswordVisibility'
 import { useTurnstile } from './composables/useTurnstile'
 import { detectBillingCycle, detectCurrencySymbol, normalizeBillingCycle, normalizeCurrency, normalizePrice, renewExpireDateIfNeeded } from '../../utils/server.js'
+import {
+  DEFAULT_TRAFFIC_RESET_DAYS,
+  DEFAULT_TRAFFIC_RESET_MODE,
+  normalizeTrafficAnchorDate,
+  normalizeTrafficResetDays,
+  normalizeTrafficResetMode,
+  validateServerTrafficResetConfig
+} from '../../../shared/trafficCycle.js'
 
 const trans = useTranslation()
 const route = useRoute()
@@ -1123,6 +1134,9 @@ const editForm = ref({
   traffic_alert_percent: null,
   interface: '',
   reset_day: 1,
+  traffic_reset_mode: DEFAULT_TRAFFIC_RESET_MODE,
+  traffic_reset_days: DEFAULT_TRAFFIC_RESET_DAYS,
+  traffic_reset_anchor: '',
   collect_interval: 0,
   report_interval: 60,
   wss_report_interval: 2,
@@ -1154,6 +1168,9 @@ const createBatchEditDefaults = () => ({
   traffic_alert_percent: null,
   interface: '',
   reset_day: 1,
+  traffic_reset_mode: DEFAULT_TRAFFIC_RESET_MODE,
+  traffic_reset_days: DEFAULT_TRAFFIC_RESET_DAYS,
+  traffic_reset_anchor: '',
   collect_interval: 0,
   report_interval: 60,
   wss_report_interval: 2,
@@ -1231,6 +1248,9 @@ const node4 = ref('')
 const explicitEmptyNodes = ref({})
 const networkInterface = ref('')
 const resetDay = ref(1)
+const copyTrafficResetMode = ref(DEFAULT_TRAFFIC_RESET_MODE)
+const copyTrafficResetDays = ref(DEFAULT_TRAFFIC_RESET_DAYS)
+const copyTrafficResetAnchor = ref('')
 const rxCorrection = ref('')
 const txCorrection = ref('')
 const autoUpdate = ref(false)
@@ -1953,6 +1973,9 @@ const copyCmd = (serverId) => {
   node4.value = node4Value.value
   networkInterface.value = server?.interface || ''
   resetDay.value = server?.reset_day ?? 1
+  copyTrafficResetMode.value = normalizeTrafficResetMode(server?.traffic_reset_mode)
+  copyTrafficResetDays.value = normalizeTrafficResetDays(server?.traffic_reset_days)
+  copyTrafficResetAnchor.value = normalizeTrafficAnchorDate(server?.traffic_reset_anchor)
   rxCorrection.value = server?.rx_correction ?? ''
   txCorrection.value = server?.tx_correction ?? ''
   autoUpdate.value = server?.auto_update === '1' || server?.auto_update === 1 || server?.auto_update === true
@@ -2087,6 +2110,9 @@ const createEditFormFromServer = (server) => ({
     traffic_alert_percent: server.traffic_alert_percent ?? '',
     interface: server.interface || '',
     reset_day: server.reset_day ?? 1,
+    traffic_reset_mode: normalizeTrafficResetMode(server.traffic_reset_mode),
+    traffic_reset_days: normalizeTrafficResetDays(server.traffic_reset_days),
+    traffic_reset_anchor: normalizeTrafficAnchorDate(server.traffic_reset_anchor),
     collect_interval: server.collect_interval ?? 0,
     report_interval: server.report_interval || 60,
     wss_report_interval: server.wss_report_interval || 2,
@@ -2154,6 +2180,16 @@ const buildEditPayloadFromForm = (form) => {
     normalizedAutoRenewal
   ).expire_date
 
+  const trafficResetCheck = validateServerTrafficResetConfig({
+    traffic_reset_mode: form.traffic_reset_mode,
+    traffic_reset_days: form.traffic_reset_days,
+    traffic_reset_anchor: form.traffic_reset_anchor,
+    expire_date: normalizedExpireDate
+  })
+  if (!trafficResetCheck.valid) {
+    return { error: getMessage(trafficResetCheck.error) || trafficResetCheck.error }
+  }
+
   return {
     payload: {
       action: 'edit',
@@ -2173,6 +2209,9 @@ const buildEditPayloadFromForm = (form) => {
       traffic_alert_percent: normalizeTrafficAlertPercentField(form.traffic_alert_percent),
       interface: form.interface,
       reset_day: form.reset_day,
+      traffic_reset_mode: trafficResetCheck.mode,
+      traffic_reset_days: trafficResetCheck.resetDays,
+      traffic_reset_anchor: trafficResetCheck.anchorDate,
       collect_interval: form.collect_interval,
       report_interval: form.report_interval,
       wss_report_interval: form.wss_report_interval,
@@ -2222,6 +2261,17 @@ const saveEdit = async () => {
   editForm.value.billing_cycle = normalizedBillingCycle
   editForm.value.expire_date = normalizedExpireDate
 
+  const trafficResetCheck = validateServerTrafficResetConfig({
+    traffic_reset_mode: editForm.value.traffic_reset_mode,
+    traffic_reset_days: editForm.value.traffic_reset_days,
+    traffic_reset_anchor: editForm.value.traffic_reset_anchor,
+    expire_date: normalizedExpireDate
+  })
+  if (!trafficResetCheck.valid) {
+    validationError.value = getMessage(trafficResetCheck.error) || trafficResetCheck.error
+    return
+  }
+
   const data = {
     action: 'edit',
     id: editForm.value.id,
@@ -2240,6 +2290,9 @@ const saveEdit = async () => {
     traffic_alert_percent: normalizeTrafficAlertPercentField(editForm.value.traffic_alert_percent),
     interface: editForm.value.interface,
     reset_day: editForm.value.reset_day,
+    traffic_reset_mode: trafficResetCheck.mode,
+    traffic_reset_days: trafficResetCheck.resetDays,
+    traffic_reset_anchor: trafficResetCheck.anchorDate,
     collect_interval: editForm.value.collect_interval,
     report_interval: editForm.value.report_interval,
     wss_report_interval: editForm.value.wss_report_interval,

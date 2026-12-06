@@ -79,6 +79,11 @@ jobs:
           tag = "v1"
           new_sqlite_classes = ["MetricsBroadcaster"]
 
+          # Workers Analytics Engine：延迟/丢包 30 天历史
+          [[analytics_engine_datasets]]
+          binding = "LATENCY_AE"
+          dataset = "cfsm_latency"
+
           [vars]
           API_SECRET = "SECRET_PLACEHOLDER"
           API_USER_NAME = "USER_NAME_PLACEHOLDER"

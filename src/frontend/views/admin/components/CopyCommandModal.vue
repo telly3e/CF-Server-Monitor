@@ -103,8 +103,8 @@
           <span class="config-value">{{ effectivePingMode === 'icmp' ? 'ICMP (root)' : 'TCP' }}</span>
         </div>
         <div class="config-row">
-          <span class="config-label">{{ trans.trafficResetDay }}</span>
-          <span class="config-value">{{ isBlank(resetDay) ? '-' : resetDay }}</span>
+          <span class="config-label">{{ trafficResetMode === 'monthly' ? trans.trafficResetDay : trans.trafficResetMode }}</span>
+          <span class="config-value">{{ resetSummaryText }}</span>
         </div>
         <div class="config-row">
           <span class="config-label">{{ trans.autoUpdate }}</span>
@@ -191,6 +191,9 @@ const props = defineProps({
   node1: { type: String, default: '' }, node2: { type: String, default: '' }, node3: { type: String, default: '' }, node4: { type: String, default: '' },
   networkInterface: { type: String, default: '' },
   resetDay: { type: [Number, String], default: 1 },
+  trafficResetMode: { type: String, default: 'monthly' },
+  trafficResetDays: { type: [Number, String], default: 30 },
+  trafficResetAnchor: { type: String, default: '' },
   rxCorrection: { type: [Number, String], default: '' },
   txCorrection: { type: [Number, String], default: '' },
   autoUpdate: { type: Boolean, default: false },
@@ -261,4 +264,17 @@ watch(
 
 const isBlank = (value) => value === '' || value === null || value === undefined
 const formatWithUnit = (value, unit) => (isBlank(value) ? '-' : `${value} ${unit}`)
+const resetSummaryText = computed(() => {
+  if (props.trafficResetMode === 'days') {
+    const days = isBlank(props.trafficResetDays) ? 30 : props.trafficResetDays
+    return `${props.trans.trafficResetModeDays || 'Rolling'} (${days}${props.trans.days || 'd'}${props.trafficResetAnchor ? ` · ${props.trafficResetAnchor}` : ''})`
+  }
+  if (props.trafficResetMode === 'yearly') {
+    return `${props.trans.trafficResetModeYearly || 'Yearly'}${props.trafficResetAnchor ? ` (${props.trafficResetAnchor})` : ''}`
+  }
+  if (props.trafficResetMode === 'billing') {
+    return `${props.trans.trafficResetModeBilling || 'Billing'}${props.trafficResetAnchor ? ` (${props.trafficResetAnchor})` : ''}`
+  }
+  return isBlank(props.resetDay) ? '-' : String(props.resetDay)
+})
 </script>

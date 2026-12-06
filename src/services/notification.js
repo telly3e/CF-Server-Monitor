@@ -19,10 +19,12 @@ import {
 } from '../utils/settings.js';
 import {
   GB,
+  TRAFFIC_RESET_MODE_DAYS,
   getTrafficUsageBytes,
   normalizePct,
   normalizePctOrNull,
-  normalizeTrafficLimitGb
+  normalizeTrafficLimitGb,
+  normalizeTrafficResetMode
 } from '../utils/traffic.js';
 import { detectBillingCycle, isEnabledFlag, normalizeBillingCycle, renewExpireDateIfNeeded } from '../utils/serverBilling.js';
 import {
@@ -1352,11 +1354,22 @@ export async function checkExpiringServers(db, options = {}) {
 
       const billingCycle = normalizeBillingCycle(detectBillingCycle(s.price) || s.billing_cycle);
       // 续费时机 = 到期日 - min(提醒天数, 5)，最长提前 5 天
+      const originalExpireDate = s.expire_date;
       const renewal = renewExpireDateIfNeeded(s.expire_date, billingCycle, s.auto_renewal, now, Math.min(reminderDays, 5));
       if (renewal.renewed) {
-        await db.prepare(
-          'UPDATE servers SET expire_date = ?, billing_cycle = ? WHERE id = ?'
-        ).bind(renewal.expire_date, billingCycle, s.id).run();
+        const shouldPinDaysAnchor =
+          normalizeTrafficResetMode(s.traffic_reset_mode) === TRAFFIC_RESET_MODE_DAYS &&
+          !String(s.traffic_reset_anchor || '').trim();
+        if (shouldPinDaysAnchor) {
+          await db.prepare(
+            'UPDATE servers SET expire_date = ?, billing_cycle = ?, traffic_reset_anchor = ? WHERE id = ?'
+          ).bind(renewal.expire_date, billingCycle, originalExpireDate, s.id).run();
+          s.traffic_reset_anchor = originalExpireDate;
+        } else {
+          await db.prepare(
+            'UPDATE servers SET expire_date = ?, billing_cycle = ? WHERE id = ?'
+          ).bind(renewal.expire_date, billingCycle, s.id).run();
+        }
         s.expire_date = renewal.expire_date;
         s.billing_cycle = billingCycle;
         renewedServers.push({ name: s.name, expire_date: renewal.expire_date });

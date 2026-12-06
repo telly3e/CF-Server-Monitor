@@ -88,17 +88,21 @@
           <span class="sysinfo-label">⚡ {{ trans.realtimeSpeed }}</span>
           <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_in_speed) }}/s / ↑ {{ formatBytes(server.net_out_speed) }}/s</span>
         </div>
-        <div class="sysinfo-item" v-if="server.net_rx_monthly">
+        <div class="sysinfo-item" v-if="server.net_rx_monthly !== undefined && server.net_rx_monthly !== null">
           <span class="sysinfo-label">📊 {{ trans.monthlyTraffic }}</span>
           <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx_monthly) }} / ↑ {{ formatBytes(server.net_tx_monthly) }}</span>
         </div>
-        <div class="sysinfo-item" v-if="server.net_rx_monthly">
+        <div class="sysinfo-item" v-if="server.net_rx_monthly !== undefined && server.net_rx_monthly !== null">
           <span class="sysinfo-label">📦 {{ trans.monthlyTrafficLimit }}</span>
           <span class="sysinfo-value sysinfo-small">
             {{ formatBytes(trafficUsageBytes) }}
             /
             {{ server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : 'Unlimited' }}
           </span>
+        </div>
+        <div class="sysinfo-item" v-if="nextTrafficResetDate">
+          <span class="sysinfo-label">🔄 {{ trans.trafficNextReset }}</span>
+          <span class="sysinfo-value sysinfo-small">{{ nextTrafficResetDate }}</span>
         </div>
         <div class="sysinfo-item">
           <span class="sysinfo-label">🕐 {{ trans.bootTime }}</span>
@@ -111,7 +115,10 @@
       </div>
     </div>
 
-    <div class="charts-container">
+    <div class="charts-container" :class="{ 'extended-range': isExtendedRange }">
+      <div v-if="isExtendedRange" class="chart-card full-width extended-range-notice">
+        <div class="chart-card-header"><span class="chart-title"><span class="chart-title-icon">▸</span>{{ trans.latencyExtendedNotice }}</span></div>
+      </div>
       <div class="chart-card" :class="{ 'full-width': isChartExpanded('cpu') }">
         <div class="chart-card-header">
           <span class="chart-title">
@@ -326,7 +333,7 @@
         </div>
       </div>
 
-      <div class="chart-card" :class="{ 'full-width': isChartExpanded('ping') }" v-show="hasPingData">
+      <div class="chart-card latency-card" :class="{ 'full-width': isChartExpanded('ping') }" v-show="hasPingData">
         <div class="chart-card-header">
           <span class="chart-title">
             <span class="chart-title-icon">▸</span>
@@ -346,7 +353,7 @@
         </div>
       </div>
 
-      <div class="chart-card" :class="{ 'full-width': isChartExpanded('loss') }" v-show="hasLossData">
+      <div class="chart-card latency-card" :class="{ 'full-width': isChartExpanded('loss') }" v-show="hasLossData">
         <div class="chart-card-header">
           <span class="chart-title">
             <span class="chart-title-icon">▸</span>
@@ -414,6 +421,7 @@ import useTheme from '../composables/useTheme'
 import { isDisabledProbeMetric } from '../utils/server.js'
 import { resolvePlaybackCursor } from '../utils/playback.js'
 import { applyMikusThemeOptions } from '../utils/themeOptions.js'
+import { resolveTrafficCycleWindow } from '../../shared/trafficCycle.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -446,6 +454,8 @@ const showLoginModal = ref(false)
 const showLiveTimeoutModal = ref(false)
 const frontendWsTimeoutMinutes = ref(0)
 const loading = ref(true)
+const extendedHistoryEnabled = ref(false)
+const isExtendedRange = computed(() => Number(currentHours.value) > 168)
 
 const trans = useTranslation()
 
@@ -560,6 +570,7 @@ const timeOptions = computed(() => {
     { hours: 48, label: '2d' },
     { hours: 96, label: '4d' },
     { hours: 168, label: '7d' },
+    ...(extendedHistoryEnabled.value ? [{ hours: 336, label: '14d' }, { hours: 720, label: '30d' }] : []),
   ]
 })
 
@@ -667,6 +678,13 @@ const expireDaysText = computed(() => {
   const diff = expTime - Date.now()
   const days = Math.ceil(diff / (1000 * 3600 * 24))
   return days > 0 ? `${days}${days === 1 ? trans.value.day : trans.value.days}` : trans.value.expired
+})
+
+const nextTrafficResetDate = computed(() => {
+  const window = resolveTrafficCycleWindow(server.value, {
+    timezone: server.value.sysConfig?.notification_timezone || 'UTC'
+  })
+  return window?.nextResetDate || ''
 })
 
 const cpuChartRef = ref(null)
@@ -1465,6 +1483,12 @@ const loadAllHistory = async (hours) => {
       return
     }
 
+    if (e && ['latencyAnalyticsAuthRequired', 'latencyAnalyticsAuthFailed', 'latencyAnalyticsQueryFailed'].includes(e.message)) {
+      alert(t(e.message))
+      currentHours.value = 168
+      return loadAllHistory(168)
+    }
+
     if (e && e.message === 'databaseUpgradeRequired') {
       if (!databaseUpgradeAlertShown) {
         databaseUpgradeAlertShown = true
@@ -1887,6 +1911,7 @@ const loadThemeOptionsFromConfig = async () => {
   try {
     const runtimeConfig = getInjectedRuntimeConfig() || await fetchConfig(apiIndex.value)
     frontendWsTimeoutMinutes.value = normalizeLiveSocketTimeoutMinutes(runtimeConfig?.frontend_ws_timeout_minutes)
+    extendedHistoryEnabled.value = !!runtimeConfig?.latency_extended_history
     if (runtimeConfig && Object.prototype.hasOwnProperty.call(runtimeConfig, 'theme_options')) {
       applyMikusThemeOptions(runtimeConfig.theme_options)
     }
@@ -1936,3 +1961,9 @@ onUnmounted(() => {
   safeDestroyCharts()
 })
 </script>
+
+<style>
+.charts-container.extended-range .chart-card:not(.latency-card):not(.extended-range-notice) {
+  display: none;
+}
+</style>

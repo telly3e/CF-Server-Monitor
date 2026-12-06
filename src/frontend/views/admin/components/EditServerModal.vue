@@ -77,6 +77,28 @@
         </div>
         <div class="form-group flex-1">
           <label class="form-label">
+            {{ trans.trafficAlertPercent }} (%)
+            <HelpTooltip :text="trans.trafficAlertPercentTip" />
+          </label>
+          <input type="number" name="edit_traffic_alert_percent" autocomplete="off" v-model="editForm.traffic_alert_percent" class="form-input" min="0" max="100" step="1">
+        </div>
+        <div class="form-group flex-1">
+          <label class="form-label">
+            {{ trans.trafficResetMode }}
+            <HelpTooltip :text="trans.trafficResetModeTip" />
+          </label>
+          <select name="edit_traffic_reset_mode" v-model="editForm.traffic_reset_mode" class="form-select">
+            <option value="monthly">{{ trans.trafficResetModeMonthly }}</option>
+            <option value="days">{{ trans.trafficResetModeDays }}</option>
+            <option value="yearly">{{ trans.trafficResetModeYearly }}</option>
+            <option value="billing">{{ trans.trafficResetModeBilling }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row mobile-two-row">
+        <div v-if="isMonthlyResetMode" class="form-group flex-1">
+          <label class="form-label">
             {{ trans.trafficResetDay }}
             <HelpTooltip :text="trans.trafficResetDayTip" />
           </label>
@@ -85,12 +107,41 @@
             <option v-for="day in 31" :key="day" :value="day">{{ day }}</option>
           </select>
         </div>
-        <div class="form-group flex-1">
+        <div v-if="editForm.traffic_reset_mode === 'days'" class="form-group flex-1">
+          <label class="form-label">{{ trans.trafficResetDays }}</label>
+          <input
+            type="number"
+            name="edit_traffic_reset_days"
+            autocomplete="off"
+            v-model.number="editForm.traffic_reset_days"
+            :class="['form-input', { 'input-invalid': trafficResetValidation.error === 'invalidTrafficResetDays' }]"
+            placeholder="30"
+            min="1"
+            max="3650"
+            step="1"
+          >
+        </div>
+        <div v-if="!isMonthlyResetMode" class="form-group flex-1">
           <label class="form-label">
-            {{ trans.trafficAlertPercent }} (%)
-            <HelpTooltip :text="trans.trafficAlertPercentTip" />
+            {{ trans.trafficResetAnchor }}
+            <HelpTooltip :text="trans.trafficResetAnchorTip" />
           </label>
-          <input type="number" name="edit_traffic_alert_percent" autocomplete="off" v-model="editForm.traffic_alert_percent" class="form-input" min="0" max="100" step="1">
+          <input
+            type="date"
+            name="edit_traffic_reset_anchor"
+            autocomplete="off"
+            v-model="editForm.traffic_reset_anchor"
+            :class="['form-input', { 'input-invalid': trafficResetValidation.error === 'invalidTrafficResetAnchor' || trafficResetValidation.error === 'trafficResetAnchorOrExpireRequired' }]"
+            @click="openDatePicker"
+          >
+        </div>
+        <div class="form-group" style="flex: 2; display: flex; flex-direction: column; justify-content: flex-end;">
+          <p v-if="trafficResetErrorMessage" class="text-red text-sm" style="margin: 0 0 6px 0;">
+            {{ trafficResetErrorMessage }}
+          </p>
+          <p v-else-if="trafficCyclePreviewText" class="text-secondary text-sm" style="margin: 0 0 6px 0;">
+            📅 {{ trafficCyclePreviewText }}
+          </p>
         </div>
       </div>
 
@@ -263,7 +314,7 @@
         </div>
       </div>
       <div class="modal-footer flex-justify-between">
-        <button @click="$emit('save')" class="btn btn-primary" :disabled="hasPingNodeErrors">{{ trans.save }}</button>
+        <button @click="$emit('save')" class="btn btn-primary" :disabled="hasPingNodeErrors || hasTrafficResetErrors">{{ trans.save }}</button>
         <button @click="$emit('close')" class="btn">{{ trans.cancel }}</button>
       </div>
     </div>
@@ -276,6 +327,12 @@ import HelpTooltip from '../../../components/HelpTooltip.vue'
 import { PING_NODE_FIELDS, validatePingNode } from '../../../utils/pingNode.js'
 import { currentLang } from '../../../utils/i18n.js'
 import { BILLING_CYCLES, CURRENCY_OPTIONS, getLocalizedOptionField, normalizePrice, renewExpireDateIfNeeded } from '../../../utils/server.js'
+import {
+  TRAFFIC_RESET_MODE_MONTHLY,
+  normalizeTrafficResetMode,
+  resolveTrafficCycleWindow,
+  validateServerTrafficResetConfig
+} from '../../../../shared/trafficCycle.js'
 
 const editForm = defineModel('editForm', { type: Object, required: true })
 
@@ -298,6 +355,46 @@ const pingNodeErrors = computed(() => Object.fromEntries(
 ))
 
 const hasPingNodeErrors = computed(() => Object.values(pingNodeErrors.value).some(Boolean))
+
+const isMonthlyResetMode = computed(() => (
+  normalizeTrafficResetMode(editForm.value.traffic_reset_mode) === TRAFFIC_RESET_MODE_MONTHLY
+))
+
+const trafficResetValidation = computed(() => validateServerTrafficResetConfig({
+  traffic_reset_mode: editForm.value.traffic_reset_mode,
+  traffic_reset_days: editForm.value.traffic_reset_days,
+  traffic_reset_anchor: editForm.value.traffic_reset_anchor,
+  expire_date: editForm.value.expire_date
+}))
+
+const hasTrafficResetErrors = computed(() => !trafficResetValidation.value.valid)
+
+const trafficResetErrorMessage = computed(() => {
+  if (trafficResetValidation.value.valid) return ''
+  const key = trafficResetValidation.value.error
+  return props.trans[key] || key || ''
+})
+
+const trafficCyclePreviewText = computed(() => {
+  if (!trafficResetValidation.value.valid) return ''
+  const window = resolveTrafficCycleWindow({
+    reset_day: editForm.value.reset_day,
+    traffic_reset_mode: editForm.value.traffic_reset_mode,
+    traffic_reset_days: editForm.value.traffic_reset_days,
+    traffic_reset_anchor: editForm.value.traffic_reset_anchor,
+    expire_date: editForm.value.expire_date,
+    billing_cycle: editForm.value.billing_cycle
+  }, {
+    timezone: props.settings.notification_timezone || 'UTC'
+  })
+  if (!window) {
+    return props.trans.trafficCycleNeverReset || ''
+  }
+  const template = props.trans.trafficCyclePreview || '{start} -> {next}'
+  return template
+    .replace('{start}', window.periodStart)
+    .replace('{next}', window.nextResetDate)
+})
 
 const billingCycleOptions = BILLING_CYCLES
 const currencyOptions = CURRENCY_OPTIONS
@@ -350,12 +447,20 @@ watch(
   () => [editForm.value.auto_renewal, editForm.value.billing_cycle, editForm.value.expire_date],
   () => {
     if (!editForm.value.auto_renewal) return
+    const originalExpireDate = editForm.value.expire_date
     const renewal = renewExpireDateIfNeeded(
       editForm.value.expire_date,
       editForm.value.billing_cycle,
       editForm.value.auto_renewal
     )
     if (renewal.renewed) {
+      if (
+        normalizeTrafficResetMode(editForm.value.traffic_reset_mode) === 'days' &&
+        !String(editForm.value.traffic_reset_anchor || '').trim() &&
+        originalExpireDate
+      ) {
+        editForm.value.traffic_reset_anchor = originalExpireDate
+      }
       editForm.value.expire_date = renewal.expire_date
     }
   }

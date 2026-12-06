@@ -1,5 +1,6 @@
 import { md5Hash } from './common.js';
 import { isWssReportConfigured, sanitizeUserAgent } from './settings.js';
+import { isWorkerManagedTrafficResetMode } from '../shared/trafficCycle.js';
 
 export const AGENT_CONFIG_SCHEMA_VERSION = 7;
 export const AGENT_CONFIG_LEGACY_SCHEMA_VERSION = 3;
@@ -272,12 +273,15 @@ export function buildAgentConfig(server, settings = null, schemaVersion = AGENT_
   const wssReportInterval = normalizeWssReportInterval(server?.wss_report_interval);
   if (collectInterval > 0 && reportInterval < collectInterval) reportInterval = 60;
 
+  const workerManagedReset = isWorkerManagedTrafficResetMode(server?.traffic_reset_mode);
   const resetNumber = typeof server?.reset_day === 'number'
     ? server.reset_day
     : Number(server?.reset_day);
-  const resetDay = Number.isInteger(resetNumber) && resetNumber >= 0 && resetNumber <= 31
-    ? resetNumber
-    : 1;
+  const resetDay = workerManagedReset
+    ? 0
+    : (Number.isInteger(resetNumber) && resetNumber >= 0 && resetNumber <= 31
+      ? resetNumber
+      : 1);
 
   const resolveNode = (field) => {
     const serverValue = server?.[field];

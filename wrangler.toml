@@ -32,6 +32,12 @@ class_name = "MetricsBroadcaster"
 tag = "v1"
 new_sqlite_classes = ["MetricsBroadcaster"]
 
+# Workers Analytics Engine：延迟/丢包 30 天（最长 90 天）历史，不占用 D1 配额
+# 读取需在后台设置里填写 Cloudflare Account ID 与具备 Account Analytics Read 权限的 API Token
+[[analytics_engine_datasets]]
+binding = "LATENCY_AE"
+dataset = "cfsm_latency"
+
 # 开发服务器配置
 [dev]
 port = 8787

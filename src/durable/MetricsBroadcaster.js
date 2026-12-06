@@ -13,7 +13,13 @@
 // - Agent 上报连接使用标准 WebSocket API，避免高频指标消息计为 hibernation wakeup。
 
 import { saveMetricsHistory } from '../database/schema.js';
+import { writeLatencyAnalyticsPoint } from '../utils/latencyAnalytics.js';
 import { evaluateTrafficAlert } from '../services/notification.js';
+import {
+  ensureServerTrafficPeriod,
+  maskMetricsMonthlyTraffic,
+  maskSamplesMonthlyTraffic
+} from '../utils/traffic.js';
 import { ensureServerOptimization } from '../database/indexOptimization.js';
 import { getServerDetail, clearServerDetailCache } from '../utils/cache.js';
 import { getWssReportScheduleState, loadSiteSettings } from '../utils/settings.js';
@@ -800,6 +806,7 @@ export class MetricsBroadcaster {
     return {
       attachment: nextAttachment,
       serverId,
+      serverDetail,
       historyPartitionId: serverDetail.history_partition_id,
       regionCode: attachment.region || '',
       agentVersion,
@@ -1061,16 +1068,33 @@ export class MetricsBroadcaster {
     });
   }
 
-  async _ackTrafficCorrection(serverId, data) {
+  async _pushAllSchemaConfigsForServer(serverId) {
+    const descriptor = await this._loadAgentConfigDescriptor(serverId, true, AGENT_CONFIG_SCHEMA_VERSION);
+    if (!descriptor) return null;
+
+    const descriptors = new Map([[AGENT_CONFIG_SCHEMA_VERSION, descriptor]]);
+    for (let schemaVersion = AGENT_CONFIG_LEGACY_SCHEMA_VERSION; schemaVersion < AGENT_CONFIG_SCHEMA_VERSION; schemaVersion++) {
+      const legacyDescriptor = await this._loadAgentConfigDescriptor(serverId, false, schemaVersion);
+      if (legacyDescriptor) descriptors.set(schemaVersion, legacyDescriptor);
+    }
+
+    return this._pushAgentConfigFrame(serverId, descriptors);
+  }
+
+  async _ackTrafficCorrection(serverId, data, serverDetail = null) {
     const ackRx = normalizeCorrectionValue(data.rx_correction);
     const ackTx = normalizeCorrectionValue(data.tx_correction);
     if (ackRx === null || ackTx === null) {
       return { ok: false, error: 'Invalid correction' };
     }
 
+    const cachedDetail = serverDetail || this.agentServerDetails.get(String(serverId || ''))?.data;
+    const resetPendingSetClause = Number(cachedDetail?.traffic_reset_pending) === 1
+      ? ', traffic_reset_pending = 0'
+      : '';
     await this.env.DB.prepare(`
       UPDATE servers
-      SET rx_correction = NULL, tx_correction = NULL
+      SET rx_correction = NULL, tx_correction = NULL${resetPendingSetClause}
       WHERE id = ?
         AND (rx_correction IS NOT NULL OR tx_correction IS NOT NULL)
         AND ABS(COALESCE(rx_correction, 0) - ?) < 0.000001
@@ -1309,6 +1333,7 @@ export class MetricsBroadcaster {
         payload.timestamp,
         payload.agentVersion
       );
+      writeLatencyAnalyticsPoint(this.env, serverId, metrics, payload.timestamp);
       // 月流量阈值告警：写入成功后台非阻塞执行（waitUntil），不阻塞 WebSocket 消息循环
       if (typeof this.state?.waitUntil === 'function') {
         this.state.waitUntil((async () => {
@@ -1398,7 +1423,7 @@ export class MetricsBroadcaster {
     if (!context) return;
 
     if (this._isCorrectionAck(data)) {
-      const result = await this._ackTrafficCorrection(context.serverId, data);
+      const result = await this._ackTrafficCorrection(context.serverId, data, context.serverDetail);
       if (!result.ok) {
         this._closeWsWithError(ws, result.error, 400);
         return;
@@ -1411,14 +1436,28 @@ export class MetricsBroadcaster {
       return;
     }
 
-    const samples = normalizeMetricSamples(data);
-    if (samples.length === 0) {
+    const rawSamples = normalizeMetricSamples(data);
+    if (rawSamples.length === 0) {
       this._closeWsWithError(ws, 'Missing metrics', 400);
       return;
     }
 
+    const periodState = await ensureServerTrafficPeriod(this.env, context.serverDetail, {
+      notifyAgent: false,
+      patchCache: (id, fields) => {
+        const entry = this.agentServerDetails.get(id);
+        if (entry && entry.data) Object.assign(entry.data, fields);
+      }
+    });
+    const samples = periodState.maskPendingReset
+      ? maskSamplesMonthlyTraffic(rawSamples)
+      : rawSamples;
+    const effectiveData = periodState.maskPendingReset && data?.metrics && typeof data.metrics === 'object'
+      ? { ...data, metrics: maskMetricsMonthlyTraffic(data.metrics) }
+      : data;
+
     const latestSample = samples[samples.length - 1];
-    const latestMetrics = getReportMetrics(data, latestSample);
+    const latestMetrics = getReportMetrics(effectiveData, latestSample);
     const historyAggregate = collectHistoryMetricAggregates(samples);
     const broadcastSamples = toBroadcastSamples(
       context.serverId,
@@ -1464,6 +1503,12 @@ export class MetricsBroadcaster {
       nextWssReportAfterMs,
       ...(configAck || {})
     });
+
+    if (periodState.rolledOver && !(configAck && configAck.has_config)) {
+      this._pushAllSchemaConfigsForServer(context.serverId).catch(e => {
+        console.warn('[update-ws] Failed to push periodic traffic reset config:', e?.message || e);
+      });
+    }
   }
 
   async _handleAgentReportWebSocket(request, url) {

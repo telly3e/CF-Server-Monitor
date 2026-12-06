@@ -45,6 +45,11 @@ const SERVERS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS servers (
   traffic_alert_state TEXT,
   "interface" TEXT DEFAULT '',
   reset_day INTEGER DEFAULT 1,
+  traffic_reset_mode TEXT DEFAULT 'monthly',
+  traffic_reset_days INTEGER DEFAULT 30,
+  traffic_reset_anchor TEXT DEFAULT '',
+  traffic_period_start TEXT DEFAULT '',
+  traffic_reset_pending INTEGER DEFAULT 0,
   collect_interval INTEGER DEFAULT 0,
   report_interval INTEGER DEFAULT 60,
   wss_report_interval INTEGER DEFAULT 2,
@@ -396,6 +401,9 @@ const RICH_SERVER = {
   traffic_alert_percent: 80,
   interface: 'eth0',
   reset_day: 15,
+  traffic_reset_mode: 'days',
+  traffic_reset_days: 30,
+  traffic_reset_anchor: '2026-11-01',
   collect_interval: 1,
   report_interval: 60,
   wss_report_interval: 2,
@@ -485,8 +493,8 @@ test('导出 → 导入 → 再导出：设置与服务器保持一致', async (
   // 设置必须逐字段一致（含默认值合并后的结果）
   assert.deepEqual(reExported.settings, exported.data.settings);
 
-  // 服务器：traffic_alert_state 不参与迁移，其余字段应完全一致
-  const stripVolatile = (rows) => rows.map(({ traffic_alert_state, ...rest }) => rest);
+  // 服务器：运行时状态列不参与迁移，其余字段应完全一致
+  const stripVolatile = (rows) => rows.map(({ traffic_alert_state, traffic_period_start, traffic_reset_pending, ...rest }) => rest);
   assert.deepEqual(stripVolatile(reExported.servers), stripVolatile(exported.data.servers));
 
   clearSiteSettingsCache();

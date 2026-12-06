@@ -59,11 +59,25 @@
               <option value="max">{{ trans.trafficCalcMax }}</option>
             </select>
           </BatchEditField>
-          <BatchEditField :enabled="enabled.reset_day" :label="trans.trafficResetDay" @toggle="toggleField('reset_day', $event)">
+          <BatchEditField :enabled="enabled.traffic_reset_mode" :label="trans.trafficResetMode" @toggle="toggleField('traffic_reset_mode', $event)">
+            <select v-model="form.traffic_reset_mode" class="form-select" :disabled="!enabled.traffic_reset_mode">
+              <option value="monthly">{{ trans.trafficResetModeMonthly }}</option>
+              <option value="days">{{ trans.trafficResetModeDays }}</option>
+              <option value="yearly">{{ trans.trafficResetModeYearly }}</option>
+              <option value="billing">{{ trans.trafficResetModeBilling }}</option>
+            </select>
+          </BatchEditField>
+          <BatchEditField v-if="!enabled.traffic_reset_mode || form.traffic_reset_mode === 'monthly'" :enabled="enabled.reset_day" :label="trans.trafficResetDay" @toggle="toggleField('reset_day', $event)">
             <select v-model="form.reset_day" class="form-select" :disabled="!enabled.reset_day">
               <option :value="0">0</option>
               <option v-for="day in 31" :key="day" :value="day">{{ day }}</option>
             </select>
+          </BatchEditField>
+          <BatchEditField v-if="!enabled.traffic_reset_mode || form.traffic_reset_mode === 'days'" :enabled="enabled.traffic_reset_days" :label="trans.trafficResetDays" @toggle="toggleField('traffic_reset_days', $event)">
+            <input type="number" v-model.number="form.traffic_reset_days" class="form-input" :disabled="!enabled.traffic_reset_days" min="1" max="3650" step="1">
+          </BatchEditField>
+          <BatchEditField v-if="!enabled.traffic_reset_mode || form.traffic_reset_mode !== 'monthly'" :enabled="enabled.traffic_reset_anchor" :label="trans.trafficResetAnchor" @toggle="toggleField('traffic_reset_anchor', $event)">
+            <input type="date" v-model="form.traffic_reset_anchor" class="form-input" :disabled="!enabled.traffic_reset_anchor" @click="openDatePicker">
           </BatchEditField>
           <BatchEditField :enabled="enabled.traffic_alert_percent" :label="`${trans.trafficAlertPercent} (%)`" @toggle="toggleField('traffic_alert_percent', $event)">
             <input type="number" v-model="form.traffic_alert_percent" class="form-input" :disabled="!enabled.traffic_alert_percent" min="0" max="100" step="1">
