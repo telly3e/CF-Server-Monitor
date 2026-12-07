@@ -148,10 +148,9 @@ body.admin-console .admin-topbar-wrap {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: var(--admin-header-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
+  transform: translateZ(0);
 }
 
 body.admin-console .admin-topbar {
@@ -963,13 +962,12 @@ body.admin-console .theme-tag {
    8. Modals (Blurred Backdrop & Clean Vercel Dialog)
    -------------------------------------------------------------------------- */
 body.admin-console .modal-overlay {
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.58);
+  overscroll-behavior: contain;
 }
 
 body.admin-console.light .modal-overlay {
-  background: rgba(9, 9, 11, 0.35);
+  background: rgba(9, 9, 11, 0.42);
 }
 
 body.admin-console .modal-dialog {
@@ -978,6 +976,8 @@ body.admin-console .modal-dialog {
   border-radius: var(--admin-radius-lg);
   box-shadow: var(--admin-shadow-lg);
   padding: 22px 24px;
+  overscroll-behavior: contain;
+  contain: layout style;
 }
 
 body.admin-console .modal-header {
@@ -1356,10 +1356,6 @@ body.admin-console .admin-kpi-card:nth-child(4) {
 body.admin-console .admin-kpi-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--admin-shadow-md);
-}
-
-body.admin-console .admin-kpi-dot.is-online {
-  animation: adminPulseRing 2.6s ease-in-out infinite;
 }
 
 /* Smooth Tab Content Entrance */

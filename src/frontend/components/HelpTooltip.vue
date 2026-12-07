@@ -111,10 +111,29 @@ const updatePosition = async () => {
   }
 }
 
+let listenersAttached = false
+
+const attachListeners = () => {
+  if (listenersAttached) return
+  listenersAttached = true
+  window.addEventListener('resize', updatePosition, { passive: true })
+  window.addEventListener('scroll', updatePosition, { capture: true, passive: true })
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
+}
+
+const detachListeners = () => {
+  if (!listenersAttached) return
+  listenersAttached = false
+  window.removeEventListener('resize', updatePosition)
+  window.removeEventListener('scroll', updatePosition, true)
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
+}
+
 const openTooltip = () => {
   clearCloseTimer()
   if (!open.value) {
     open.value = true
+    attachListeners()
   }
   updatePosition()
 }
@@ -138,7 +157,10 @@ const handleFocus = event => {
 
 const closeTooltip = () => {
   clearCloseTimer()
-  open.value = false
+  if (open.value) {
+    open.value = false
+    detachListeners()
+  }
 }
 
 const clearCloseTimer = () => {
@@ -163,14 +185,8 @@ const handleDocumentPointerDown = event => {
   closeTooltip()
 }
 
-window.addEventListener('resize', updatePosition)
-window.addEventListener('scroll', updatePosition, true)
-document.addEventListener('pointerdown', handleDocumentPointerDown)
-
 onBeforeUnmount(() => {
   clearCloseTimer()
-  window.removeEventListener('resize', updatePosition)
-  window.removeEventListener('scroll', updatePosition, true)
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  detachListeners()
 })
 </script>
