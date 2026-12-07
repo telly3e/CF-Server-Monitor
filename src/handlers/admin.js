@@ -791,6 +791,133 @@ async function handleSendTestNotificationAction({ data }) {
   }
 }
 
+async function handleSavePingTaskAction({ data, env, ctx, sys }) {
+  const slot = String(data?.slot || '').trim();
+  if (!PING_NODE_FIELDS.includes(slot)) {
+    return createBadRequestResponse('invalidPingTaskSlot');
+  }
+
+  const rawTarget = String(data?.target ?? '').trim();
+  if (rawTarget && rawTarget !== '0') {
+    const validated = validatePingNode(rawTarget);
+    if (!validated.valid) {
+      return createBadRequestResponse('invalidPingNodeFormat');
+    }
+  }
+  const normalizedTarget = rawTarget === '0' ? '' : rawTarget;
+  const rawName = String(data?.name ?? '').trim().slice(0, 32);
+  const nameField = `${slot}_name`;
+
+  await saveSiteOptions(env.DB, {
+    [slot]: normalizedTarget,
+    ...(rawName ? { [nameField]: rawName } : {})
+  });
+  Object.assign(sys, {
+    [slot]: normalizedTarget,
+    ...(rawName ? { [nameField]: rawName } : {})
+  });
+
+  const assignedSet = new Set(
+    Array.isArray(data?.server_ids) ? data.server_ids.map(id => String(id || '').trim()).filter(Boolean) : []
+  );
+
+  const allServers = await env.DB.prepare(`SELECT id, ${slot} AS slot_val FROM servers`).all();
+  const rows = allServers?.results || [];
+  const statements = [];
+  const changedServerIds = [];
+
+  for (const row of rows) {
+    const serverId = String(row.id);
+    const currentVal = String(row.slot_val ?? '').trim();
+    const shouldAssign = assignedSet.has(serverId);
+    let nextVal = currentVal;
+
+    if (shouldAssign) {
+      // Restore inheritance of global task target if previously disabled ('0')
+      if (currentVal === '0') {
+        nextVal = '';
+      }
+    } else {
+      nextVal = '0';
+    }
+
+    if (nextVal !== currentVal) {
+      statements.push(
+        env.DB.prepare(`UPDATE servers SET ${slot} = ? WHERE id = ?`).bind(nextVal, serverId)
+      );
+      changedServerIds.push(serverId);
+    }
+  }
+
+  if (statements.length > 0) {
+    await env.DB.batch(statements);
+    clearServersListCache();
+    for (const serverId of changedServerIds) {
+      scheduleAgentConfigChanged(env, ctx, serverId);
+    }
+  } else {
+    // Even if server assignments didn't change, global target may have changed; notify assigned servers
+    for (const row of rows) {
+      const serverId = String(row.id);
+      if (assignedSet.has(serverId)) {
+        scheduleAgentConfigChanged(env, ctx, serverId);
+      }
+    }
+  }
+
+  return createSuccessResponse({
+    success: true,
+    slot,
+    name: rawName || sys[nameField] || slot,
+    target: normalizedTarget,
+    assigned_count: assignedSet.size,
+    message: 'updateSuccess'
+  });
+}
+
+async function handleToggleServerPingSlotAction({ data, env, ctx }) {
+  const serverId = String(data?.server_id || '').trim();
+  if (!serverId) {
+    return createBadRequestResponse('serverIdRequired');
+  }
+
+  const updates = [];
+  const params = [];
+
+  if (data?.slot !== undefined) {
+    const slot = String(data.slot || '').trim();
+    if (!PING_NODE_FIELDS.includes(slot)) {
+      return createBadRequestResponse('invalidPingTaskSlot');
+    }
+    const enabled = data.enabled === true || data.enabled === 'true';
+    updates.push(`${slot} = ?`);
+    params.push(enabled ? '' : '0');
+  }
+
+  if (data?.ping_mode !== undefined) {
+    const mode = normalizePingMode(data.ping_mode);
+    if (!mode) {
+      return createBadRequestResponse('invalidPingMode');
+    }
+    updates.push('ping_mode = ?');
+    params.push(mode);
+  }
+
+  if (updates.length === 0) {
+    return createBadRequestResponse('noFieldsToUpdate');
+  }
+
+  params.push(serverId);
+  await env.DB.prepare(`UPDATE servers SET ${updates.join(', ')} WHERE id = ?`).bind(...params).run();
+  clearServersListCache();
+  scheduleAgentConfigChanged(env, ctx, serverId);
+
+  return createSuccessResponse({
+    success: true,
+    message: 'updateSuccess'
+  });
+}
+
 const AUTHENTICATED_ADMIN_ACTION_HANDLERS = {
   passkey_list: handlePasskeyAction,
   passkey_register_options: handlePasskeyAction,
@@ -801,7 +928,9 @@ const AUTHENTICATED_ADMIN_ACTION_HANDLERS = {
   save_theme_options: handleSaveThemeOptionsAction,
   list: handleListAction,
   d1_usage: handleD1UsageAction,
-  send_test_notification: handleSendTestNotificationAction
+  send_test_notification: handleSendTestNotificationAction,
+  save_ping_task: handleSavePingTaskAction,
+  toggle_server_ping_slot: handleToggleServerPingSlotAction
 };
 
 // 导出时只取与部署无关的站点/外观字段，避免把凭据和环境绑定配置写进备份文件。

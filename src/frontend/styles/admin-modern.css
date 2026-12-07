@@ -1906,3 +1906,427 @@ body.admin-console .save-pill-leave-to {
   opacity: 0;
   transform: translateY(14px) scale(0.96);
 }
+
+/* --------------------------------------------------------------------------
+   19. Komari-style Ping Tasks Panel (Task Cards & Node Matrix)
+   -------------------------------------------------------------------------- */
+body.admin-console .ping-tasks-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+body.admin-console .ping-view-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-md);
+}
+
+body.admin-console .ping-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+body.admin-console .ping-view-btn:hover {
+  color: var(--text-primary);
+}
+
+body.admin-console .ping-view-btn.active {
+  background: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+  font-weight: 600;
+}
+
+body.admin-console .ping-toolbar-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.admin-console .ping-slot-summary {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-family: var(--admin-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+body.admin-console .ping-task-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+body.admin-console .ping-task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  box-shadow: var(--admin-shadow-sm);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+body.admin-console .ping-task-card:hover {
+  border-color: var(--border-active);
+  box-shadow: var(--admin-shadow-md);
+}
+
+body.admin-console .ping-task-card:not(.is-configured) {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+body.admin-console .ping-task-card:not(.is-configured):hover {
+  opacity: 1;
+}
+
+body.admin-console .ping-task-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.admin-console .ping-task-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+body.admin-console .ping-task-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+body.admin-console .ping-task-dot.is-active {
+  background: var(--accent-green);
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+body.admin-console .ping-task-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.admin-console .ping-slot-badge {
+  font-family: var(--admin-font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+body.admin-console .ping-task-target {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--admin-radius-sm);
+  min-width: 0;
+}
+
+body.admin-console.light .ping-task-target {
+  background: #fafafa;
+  border-color: #f0f0f2;
+}
+
+body.admin-console .ping-target-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+body.admin-console .ping-target-value {
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.admin-console .ping-target-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+body.admin-console .ping-task-servers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+body.admin-console .ping-empty-assign {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+body.admin-console .ping-server-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+body.admin-console .ping-server-chip.is-more {
+  font-family: var(--admin-font-mono);
+  color: var(--text-muted);
+}
+
+body.admin-console .ping-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+body.admin-console .ping-chip-dot.is-online {
+  background: var(--accent-green);
+}
+
+body.admin-console .ping-chip-dot.is-offline {
+  background: var(--accent-red);
+}
+
+/* Server View: Protocol Switch & Task Chips */
+body.admin-console .ping-mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-sm);
+}
+
+body.admin-console .ping-mode-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--admin-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+body.admin-console .ping-mode-btn.active {
+  background: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+}
+
+body.admin-console .ping-matrix-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+body.admin-console .ping-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+body.admin-console .ping-toggle-chip:hover:not(:disabled) {
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+body.admin-console .ping-toggle-chip.active {
+  background: var(--admin-primary-bg);
+  border-color: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+  font-weight: 600;
+}
+
+/* Task Edit Modal */
+body.admin-console .ping-task-modal {
+  max-width: 580px;
+  width: 92vw;
+}
+
+body.admin-console .ping-assign-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+body.admin-console .ping-assign-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+body.admin-console .ping-assign-count {
+  font-family: var(--admin-font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-hover);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+body.admin-console .ping-assign-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+body.admin-console .ping-group-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+body.admin-console .ping-group-pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+body.admin-console .ping-group-pill:hover {
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+body.admin-console .ping-group-pill.active {
+  background: var(--admin-primary-bg);
+  border-color: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+  font-weight: 600;
+}
+
+body.admin-console .ping-search-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+body.admin-console .ping-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+body.admin-console .ping-search-input {
+  width: 100%;
+  padding-left: 32px !important;
+}
+
+body.admin-console .ping-server-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+body.admin-console .ping-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all 0.14s ease;
+  min-width: 0;
+}
+
+body.admin-console .ping-picker-item:hover {
+  border-color: var(--border-active);
+  background: var(--bg-hover);
+}
+
+body.admin-console .ping-picker-item.selected {
+  border-color: var(--border-active);
+  background: var(--bg-card);
+}
+
+body.admin-console .ping-picker-name {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.admin-console .ping-picker-group {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  body.admin-console .ping-task-grid,
+  body.admin-console .ping-server-picker {
+    grid-template-columns: 1fr;
+  }
+}

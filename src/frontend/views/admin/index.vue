@@ -128,6 +128,14 @@
           </button>
           <button
             class="admin-subnav-tab"
+            :class="{ active: activeTab === 'pingTasks' }"
+            @click="activeTab = 'pingTasks'"
+          >
+            <Activity class="ui-icon" :size="15" />
+            <span>{{ trans.pingTasks }}</span>
+          </button>
+          <button
+            class="admin-subnav-tab"
             :class="{ active: activeTab === 'settings' }"
             @click="activeTab = 'settings'"
           >
@@ -223,6 +231,16 @@
           @copy-cmd="copyCmd"
           @edit="openEditModal"
           @delete="openDeleteModal"
+        />
+
+        <PingTasksPanel
+          :trans="trans"
+          :active-tab="activeTab"
+          :servers="servers"
+          :settings="settings"
+          :selected-api-index="selectedApiIndex"
+          @updated="handlePingTasksUpdated"
+          @alert-message="alertMessage = $event"
         />
 
         <SettingsPanel
@@ -707,7 +725,8 @@ import AdminLogin from './components/AdminLogin.vue'
 import ServerTable from './components/ServerTable.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 import DatabasePanel from './components/DatabasePanel.vue'
-import { AlertTriangle, CheckCircle2, Info, Palette, XCircle } from '@lucide/vue'
+import { Activity, AlertTriangle, CheckCircle2, Info, Palette, XCircle } from '@lucide/vue'
+import PingTasksPanel from './components/PingTasksPanel.vue'
 import ThemeStorePanel from './components/ThemeStorePanel.vue'
 import EditServerModal from './components/EditServerModal.vue'
 import BatchEditServersModal from './components/BatchEditServersModal.vue'
@@ -1220,6 +1239,10 @@ const handlePowError = () => {
 
 const handlePowReset = () => {
   setCaptchaToken('')
+}
+
+const handlePingTasksUpdated = async () => {
+  await Promise.all([loadSettings(), loadServers()])
 }
 
 const loginConfigReady = ref(false)
