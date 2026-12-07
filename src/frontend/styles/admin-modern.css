@@ -150,7 +150,8 @@ body.admin-console .admin-topbar-wrap {
   z-index: 50;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
-  transform: translateZ(0);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 body.admin-console .admin-topbar {
@@ -962,7 +963,9 @@ body.admin-console .theme-tag {
    8. Modals (Blurred Backdrop & Clean Vercel Dialog)
    -------------------------------------------------------------------------- */
 body.admin-console .modal-overlay {
-  background: rgba(0, 0, 0, 0.58);
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   overscroll-behavior: contain;
 }
 
@@ -974,10 +977,34 @@ body.admin-console .modal-dialog {
   background: var(--admin-surface-elevated);
   border: 1px solid var(--border-color);
   border-radius: var(--admin-radius-lg);
-  box-shadow: var(--admin-shadow-lg);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
   padding: 22px 24px;
   overscroll-behavior: contain;
-  contain: layout style;
+}
+
+body.admin-console.light .modal-dialog {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+}
+
+/* Inset macOS/Vercel-style scrollbar so it never clips outside rounded modal corners */
+body.admin-console .modal-dialog::-webkit-scrollbar {
+  width: 10px;
+}
+
+body.admin-console .modal-dialog::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 10px 0;
+}
+
+body.admin-console .modal-dialog::-webkit-scrollbar-thumb {
+  background-color: rgba(161, 161, 170, 0.35);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+body.admin-console .modal-dialog::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(161, 161, 170, 0.6);
 }
 
 body.admin-console .modal-header {
@@ -1173,11 +1200,12 @@ body.admin-console .footer a:hover {
 
 body.admin-console .admin-loading-overlay {
   background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 body.admin-console.light .admin-loading-overlay {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
 }
 
 /* --------------------------------------------------------------------------
@@ -1358,19 +1386,19 @@ body.admin-console .admin-kpi-card:hover {
   box-shadow: var(--admin-shadow-md);
 }
 
-/* Smooth Tab Content Entrance */
+/* Smooth Tab Content Entrance (opacity-only so no sticky transform layer blocks scroll) */
 body.admin-console .tab-content.active {
-  animation: adminFadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeIn 0.16s ease-out;
 }
 
 /* Login Card Entrance */
 body.admin-console .login-container {
-  animation: adminModalIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: adminModalIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Modal Entrance */
+/* Modal Entrance (no fill-mode:both so transform is released immediately after entrance) */
 body.admin-console .modal-overlay.active .modal-dialog {
-  animation: adminModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: adminModalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Tactile button press feedback */
@@ -1854,17 +1882,17 @@ body.admin-console .settings-save-bar {
   justify-content: center;
   gap: 10px;
   border-radius: 999px;
-  background: rgba(17, 17, 19, 0.88);
+  background: #141416;
   border: 1px solid var(--border-active);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: var(--admin-shadow-md);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 body.admin-console.light .settings-save-bar {
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   border-color: #d4d4d8;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 body.admin-console .settings-save-dot {
