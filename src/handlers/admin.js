@@ -699,14 +699,29 @@ async function handleListAction({ env, data }) {
   });
 }
 
-async function handleD1UsageAction({ data, sys }) {
-  const hasCloudflareToken = Object.prototype.hasOwnProperty.call(data, 'cloudflare_token');
-  const hasCloudflareAccountId = Object.prototype.hasOwnProperty.call(data, 'cloudflare_account_id');
-  const cloudflareToken = hasCloudflareToken ? data.cloudflare_token : (sys?.cloudflare_token || '');
-  const cloudflareAccountId = hasCloudflareAccountId ? data.cloudflare_account_id : (sys?.cloudflare_account_id || '');
+async function handleD1UsageAction({ data, env, sys }) {
+  const inputToken = Object.prototype.hasOwnProperty.call(data, 'cloudflare_token')
+    ? String(data.cloudflare_token || '').trim()
+    : '';
+  const inputAccountId = Object.prototype.hasOwnProperty.call(data, 'cloudflare_account_id')
+    ? String(data.cloudflare_account_id || '').trim()
+    : '';
+
+  const cloudflareToken = inputToken || String(
+    sys?.cloudflare_token ||
+    env?.CLOUDFLARE_ANALYTICS_TOKEN ||
+    env?.AE_API_TOKEN ||
+    ''
+  ).trim();
+  const cloudflareAccountId = inputAccountId || String(
+    sys?.cloudflare_account_id ||
+    env?.CF_ACCOUNT_ID ||
+    env?.CLOUDFLARE_ACCOUNT_ID ||
+    ''
+  ).trim();
 
   try {
-    const usage = await getD1DailyUsage(String(cloudflareToken || '').trim(), String(cloudflareAccountId || '').trim());
+    const usage = await getD1DailyUsage(cloudflareToken, cloudflareAccountId);
     return createSuccessResponse({
       success: true,
       usage,

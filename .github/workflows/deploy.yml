@@ -107,14 +107,22 @@ jobs:
           wranglerVersion: '4'
           command: deploy
 
-      - name: 🔐 Sync API_SECRET as encrypted secret
+      - name: 🔐 Sync encrypted Worker secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           API_SECRET_VALUE: ${{ secrets.API_SECRET }}
+          CF_ACCOUNT_ID_VALUE: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_ANALYTICS_TOKEN_VALUE: ${{ secrets.CF_ANALYTICS_TOKEN }}
         run: |
           if [ -n "$API_SECRET_VALUE" ]; then
             printf '%s' "$API_SECRET_VALUE" | npx wrangler secret put API_SECRET
+          fi
+          if [ -n "$CF_ACCOUNT_ID_VALUE" ]; then
+            printf '%s' "$CF_ACCOUNT_ID_VALUE" | npx wrangler secret put CF_ACCOUNT_ID
+          fi
+          if [ -n "$CF_ANALYTICS_TOKEN_VALUE" ]; then
+            printf '%s' "$CF_ANALYTICS_TOKEN_VALUE" | npx wrangler secret put CLOUDFLARE_ANALYTICS_TOKEN
           fi
 
       - name: ✅ Deployment Success

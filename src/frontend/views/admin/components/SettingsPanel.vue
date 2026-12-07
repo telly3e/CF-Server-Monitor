@@ -938,14 +938,17 @@
       </div>
     </div>
 
-    <div class="settings-save-bar">
-      <span class="settings-save-hint">{{ trans.saveHint }}</span>
-      <button @click="$emit('save-settings')" class="btn btn-primary btn-lg" :disabled="saving || hasPingNodeErrors || userAgentInvalid || appPasswordInvalid">
-        <Loader2 v-if="saving" :size="16" class="ui-spin" />
-        <Save v-else :size="16" />
-        <span>{{ saving ? trans.saving : trans.saveConfig }}</span>
-      </button>
-    </div>
+    <Transition name="save-pill">
+      <div v-if="hasUnsavedChanges || saving" class="settings-save-bar">
+        <span class="settings-save-dot" aria-hidden="true"></span>
+        <span class="settings-save-hint">{{ trans.saveHint }}</span>
+        <button @click="$emit('save-settings')" class="btn btn-primary btn-sm settings-save-btn" :disabled="saving || hasPingNodeErrors || userAgentInvalid || appPasswordInvalid">
+          <Loader2 v-if="saving" :size="14" class="ui-spin" />
+          <Save v-else :size="14" />
+          <span>{{ saving ? trans.saving : trans.saveConfig }}</span>
+        </button>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -1677,6 +1680,41 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeResourceAlertServerDropdowns)
+})
+
+const serializeSettingsState = () => {
+  try {
+    return JSON.stringify({
+      settings: props.settings,
+      smtp: smtpChannelActive.value ? smtpConfig : null
+    })
+  } catch {
+    return ''
+  }
+}
+
+const baselineSnapshot = ref('')
+
+const captureBaseline = () => {
+  nextTick(() => {
+    baselineSnapshot.value = serializeSettingsState()
+  })
+}
+
+watch(() => props.settings, () => {
+  captureBaseline()
+}, { immediate: true })
+
+watch(() => props.saving, (isSaving, wasSaving) => {
+  if (wasSaving && !isSaving) {
+    captureBaseline()
+  }
+})
+
+const hasUnsavedChanges = computed(() => {
+  if (props.changeAdminPassword) return true
+  if (!baselineSnapshot.value) return false
+  return serializeSettingsState() !== baselineSnapshot.value
 })
 
 defineExpose({ validateCspField, cspErrors, validatePingNodes, pingNodeErrors, validateSmtpFields, smtpErrors })

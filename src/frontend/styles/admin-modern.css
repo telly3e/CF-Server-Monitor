@@ -1841,3 +1841,68 @@ body.admin-console .wss-hour-option input:focus-visible + span {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+/* --------------------------------------------------------------------------
+   18. Compact Floating Save Pill (Only visible when settings have unsaved changes)
+   -------------------------------------------------------------------------- */
+body.admin-console .settings-save-bar {
+  position: sticky;
+  bottom: 20px;
+  z-index: 40;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 20px auto 4px;
+  padding: 6px 8px 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 999px;
+  background: rgba(17, 17, 19, 0.88);
+  border: 1px solid var(--border-active);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--admin-shadow-md);
+}
+
+body.admin-console.light .settings-save-bar {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #d4d4d8;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+body.admin-console .settings-save-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--admin-brand);
+  box-shadow: 0 0 0 3px rgba(246, 130, 31, 0.18);
+  flex-shrink: 0;
+}
+
+body.admin-console .settings-save-hint {
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+body.admin-console .settings-save-bar .settings-save-btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  width: auto !important;
+}
+
+body.admin-console .save-pill-enter-active,
+body.admin-console .save-pill-leave-active {
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.admin-console .save-pill-enter-from,
+body.admin-console .save-pill-leave-to {
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+}
