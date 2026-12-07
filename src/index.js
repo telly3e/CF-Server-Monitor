@@ -12,7 +12,8 @@ import { omitNullLossProbeFields } from './handlers/dashboard.js';
 import { checkAuth, hasAppPasswordAccess, simpleAuthResponse } from './middleware/auth.js';
 import { getServerDetail, getMetricsHistoryCache, setMetricsHistoryCache, getCacheDuration } from './utils/cache.js';
 import { AppError, createSuccessResponse, createUnauthorizedResponse, createBadRequestResponse, createNotFoundResponse, createErrorResponse } from './utils/errors.js';
-import { verifyTurnstileToken } from './utils/common.js';
+import { verifyCaptchaToken } from './utils/common.js';
+import { createPowChallenge, normalizeCaptchaProvider } from './utils/powCaptcha.js';
 import { getCorsAllowedOrigins, createOptionsResponse, applyCors } from './utils/cors.js';
 import { getRemoteVersion } from './utils/version.js';
 import { queryExtendedLatencyHistory, resolveLatencyAnalyticsConfig, LATENCY_HISTORY_COLUMNS } from './utils/latencyAnalytics.js';
@@ -256,6 +257,7 @@ export default {
     const bypassTurnstilePaths = [
       '/admin/api',
       '/api/ws',
+      '/api/captcha/challenge',
     ];
 
     const isApiRequest = path.startsWith('/api/') || path.startsWith('/admin/api');
@@ -287,10 +289,10 @@ export default {
         
         if (!hasValidCookie) {
           const turnstileToken = request.headers.get('X-Turnstile-Token');
-          const isVerified = await verifyTurnstileToken(turnstileToken, turnstileSecretKey);
+          const isVerified = await verifyCaptchaToken(turnstileToken, env, sys);
           
           if (!isVerified) {
-            const response = createErrorResponse(new AppError('Turnstile verification failed', 403));
+            const response = createErrorResponse(new AppError('Verification failed', 403));
             return applyCors(response, request, corsAllowedOrigins);
           }
           
@@ -326,6 +328,11 @@ export default {
           return createSuccessResponse({ ok: false, reason: e.message });
         }
       }},
+      { method: 'GET', path: '/api/captcha/challenge', handler: async () => {
+        await ensureSiteSettings();
+        const challenge = await createPowChallenge(env, sys);
+        return createSuccessResponse(challenge);
+      }},
       { method: 'GET', path: '/api/config', handler: async () => {
         await ensureSiteSettings();
         const appearanceOptions = await loadAppearanceOptions(env.DB);
@@ -355,6 +362,7 @@ export default {
           } : {}),
           is_public: sys.is_public === 'true',
           authorization: isLoggedIn,
+          captcha_provider: normalizeCaptchaProvider(sys.captcha_provider),
           turnstile_enabled: turnstileEnabled,
           turnstile_login_enabled: turnstileEnabled || turnstileLoginEnabled,
           turnstile_site_key: sys.turnstile_site_key || '',

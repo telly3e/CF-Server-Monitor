@@ -56,7 +56,7 @@
                 >×</button>
               </div>
               <div class="upload-btn-wrapper">
-                <button class="btn btn-margin-0">📁 {{ trans.upload }}</button>
+                <button class="btn btn-margin-0"><Upload :size="14" /> {{ trans.upload }}</button>
                 <input type="file" accept="image/*" @change="$emit('upload-bg', $event)">
               </div>
             </div>
@@ -79,7 +79,7 @@
                 >×</button>
               </div>
               <div class="upload-btn-wrapper">
-                <button class="btn btn-margin-0">📁 {{ trans.upload }}</button>
+                <button class="btn btn-margin-0"><Upload :size="14" /> {{ trans.upload }}</button>
                 <input type="file" accept="image/*" @change="$emit('upload-bg-mobile', $event)">
               </div>
             </div>
@@ -102,7 +102,7 @@
                 >×</button>
               </div>
               <div class="upload-btn-wrapper">
-                <button class="btn btn-margin-0">📁 {{ trans.upload }}</button>
+                <button class="btn btn-margin-0"><Upload :size="14" /> {{ trans.upload }}</button>
                 <input type="file" accept="image/*,.ico" @change="$emit('upload-favicon', $event)">
               </div>
             </div>
@@ -268,9 +268,21 @@
         <div class="form-row">
           <div class="form-group flex-1">
             <label class="form-label">{{ trans.offlineAlert }}</label>
-            <select v-model="settings.tg_notify" class="form-select">
+            <select v-model="selectedOfflineNotify" class="form-select">
               <option v-for="option in offlineNotifyOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              <option :value="CUSTOM_OFFLINE_NOTIFY_VALUE">{{ trans.custom || 'Custom' }}</option>
             </select>
+            <input
+              v-if="showCustomOfflineNotify"
+              type="number"
+              v-model.number="settings.tg_notify"
+              @focus="markCustomOfflineNotify"
+              class="form-input mt-2"
+              min="1"
+              :max="OFFLINE_NOTIFY_MINUTES_MAX"
+              step="1"
+              :placeholder="trans.offlineAlertCustomPlaceholder || 'Minutes'"
+            >
           </div>
 
           <div class="form-group flex-1">
@@ -308,7 +320,8 @@
             <div class="password-input-wrapper">
               <input type="text" name="tg_bot_token" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" v-model="settings.tg_bot_token" :class="['form-input', { 'secret-input-masked': !passwordVisible.tgBotToken }]" placeholder="Bot Token or Webhook URL">
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'tgBotToken')">
-                {{ passwordVisible.tgBotToken ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.tgBotToken" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -318,7 +331,8 @@
             <div class="password-input-wrapper">
               <input type="text" name="tg_chat_id" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" v-model="settings.tg_chat_id" :class="['form-input', { 'secret-input-masked': !passwordVisible.tgChatId }]" placeholder="Optional Chat ID">
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'tgChatId')">
-                {{ passwordVisible.tgChatId ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.tgChatId" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -371,7 +385,8 @@
               <div class="password-input-wrapper">
                 <input type="text" name="smtp_password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" v-model="smtpConfig.password" @blur="validateSmtpField('password')" :class="['form-input', { 'secret-input-masked': !passwordVisible.smtpPassword }]" placeholder="SMTP password / app password">
                 <button type="button" class="password-toggle" @click="$emit('toggle-password', 'smtpPassword')">
-                  {{ passwordVisible.smtpPassword ? '🙈' : '👁️' }}
+                  <EyeOff v-if="passwordVisible.smtpPassword" :size="15" />
+                  <Eye v-else :size="15" />
                 </button>
               </div>
               <p v-if="smtpErrors.password" class="text-danger text-sm">{{ smtpErrors.password }}</p>
@@ -415,7 +430,8 @@
                   placeholder="https://example.com/webhook"
                 >
                 <button type="button" class="password-toggle" @click="$emit('toggle-password', 'notificationWebhookUrl')">
-                  {{ passwordVisible.notificationWebhookUrl ? '🙈' : '👁️' }}
+                  <EyeOff v-if="passwordVisible.notificationWebhookUrl" :size="15" />
+                  <Eye v-else :size="15" />
                 </button>
               </div>
             </div>
@@ -525,7 +541,11 @@
 
         <div class="form-row">
           <div class="form-group flex-1">
-            <button type="button" @click="$emit('send-test-notification')" class="btn btn-primary" :disabled="testNotificationLoading">{{ testNotificationLoading ? '⏳' : '📨' }} {{ trans.sendTestNotification }}</button>
+            <button type="button" @click="$emit('send-test-notification')" class="btn btn-primary" :disabled="testNotificationLoading">
+              <Loader2 v-if="testNotificationLoading" :size="15" class="ui-spin" />
+              <Send v-else :size="15" />
+              <span>{{ trans.sendTestNotification }}</span>
+            </button>
           </div>
         </div>
 
@@ -626,21 +646,46 @@
 
         <div class="form-row">
           <div class="form-group flex-1">
+            <label class="form-label">
+              {{ trans.captchaProvider }}
+              <HelpTooltip :text="trans.captchaProviderTip" />
+            </label>
+            <select v-model="settings.captcha_provider" class="form-select">
+              <option value="pow">{{ trans.captchaProviderPow }}</option>
+              <option value="turnstile">{{ trans.captchaProviderTurnstile }}</option>
+            </select>
+          </div>
+
+          <div v-if="settings.captcha_provider === 'pow'" class="form-group flex-1">
+            <label class="form-label">
+              {{ trans.powDifficulty }}
+              <HelpTooltip :text="trans.powDifficultyTip" />
+            </label>
+            <select v-model="settings.pow_difficulty" class="form-select">
+              <option value="low">{{ trans.powDifficultyLow }}</option>
+              <option value="medium">{{ trans.powDifficultyMedium }}</option>
+              <option value="high">{{ trans.powDifficultyHigh }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
             <div class="checkbox-item">
               <input type="checkbox" id="cfg_turnstile_enabled" v-model="settings.turnstile_enabled">
-              <label><b>{{ trans.enableTurnstile }}</b></label>
+              <label><b>{{ settings.captcha_provider === 'pow' ? trans.enableCaptchaGlobal : trans.enableTurnstile }}</b></label>
             </div>
             </div>
           <div class="form-group flex-1">
             <div class="checkbox-item">
               <input type="checkbox" id="cfg_turnstile_login_enabled" v-model="settings.turnstile_login_enabled">
-              <label>{{ trans.enableTurnstileLogin }}</label>
+              <label>{{ settings.captcha_provider === 'pow' ? trans.enableCaptchaLogin : trans.enableTurnstileLogin }}</label>
               <HelpTooltip :text="trans.turnstileLoginTip" />
             </div>
           </div>
         </div>
 
-        <div class="form-row">
+        <div v-if="settings.captcha_provider !== 'pow'" class="form-row">
           <div class="form-group flex-1">
             <label class="form-label">
               {{ trans.turnstileSiteKey }}
@@ -654,7 +699,8 @@
             <div class="password-input-wrapper">
               <input type="text" name="turnstile_secret_key" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" v-model="settings.turnstile_secret_key" :class="['form-input', { 'secret-input-masked': !passwordVisible.turnstileSecret }]" :placeholder="trans.turnstileSecretKeyPlaceholder">
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'turnstileSecret')">
-                {{ passwordVisible.turnstileSecret ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.turnstileSecret" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -669,7 +715,8 @@
             <div class="password-input-wrapper">
               <input type="text" name="jwt_secret" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" v-model="settings.jwt_secret" :class="['form-input', { 'secret-input-masked': !passwordVisible.jwtSecret }]" placeholder="••••••••••••••••••••••••••••••••">
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'jwtSecret')">
-                {{ passwordVisible.jwtSecret ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.jwtSecret" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -697,7 +744,8 @@
                 placeholder="cfsm"
               >
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'ua')">
-                {{ passwordVisible.ua ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.ua" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
             <p v-if="userAgentInvalid" class="text-red text-sm mt-1">{{ trans.customUserAgentInvalid }}</p>
@@ -724,7 +772,8 @@
                 :placeholder="trans.appPasswordPlaceholder"
               >
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'appPassword')">
-                {{ passwordVisible.appPassword ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.appPassword" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
             <p v-if="appPasswordInvalid" class="text-red text-sm mt-1">{{ trans.appPasswordInvalid }}</p>
@@ -750,7 +799,8 @@
             <div class="password-input-wrapper">
               <input type="text" name="cloudflare_token" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" v-model="settings.cloudflare_token" :class="['form-input', { 'secret-input-masked': !passwordVisible.cloudflareToken }]" :placeholder="trans.cloudflareTokenPlaceholder">
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'cloudflareToken')">
-                {{ passwordVisible.cloudflareToken ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.cloudflareToken" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -758,7 +808,11 @@
 
         <div class="form-row">
           <div class="form-group  flex-1">
-            <button type="button" @click="$emit('query-d1-usage')" class="btn btn-primary btn-lg" :disabled="d1UsageLoading">{{ d1UsageLoading ? '⏳' : '🔍' }} {{ trans.queryD1Quota }}</button>
+            <button type="button" @click="$emit('query-d1-usage')" class="btn btn-primary btn-lg" :disabled="d1UsageLoading">
+              <Loader2 v-if="d1UsageLoading" :size="16" class="ui-spin" />
+              <Search v-else :size="16" />
+              <span>{{ trans.queryD1Quota }}</span>
+            </button>
           </div>
         </div>
 
@@ -807,7 +861,8 @@
                 :placeholder="settings.password_configured ? '••••••••' : ''"
               >
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'password')">
-                {{ passwordVisible.password ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.password" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -828,7 +883,8 @@
                 :placeholder="settings.password_configured ? '••••••••' : ''"
               >
               <button type="button" class="password-toggle" @click="$emit('toggle-password', 'confirmPassword')">
-                {{ passwordVisible.confirmPassword ? '🙈' : '👁️' }}
+                <EyeOff v-if="passwordVisible.confirmPassword" :size="15" />
+                <Eye v-else :size="15" />
               </button>
             </div>
           </div>
@@ -884,13 +940,18 @@
 
     <div class="settings-save-bar">
       <span class="settings-save-hint">{{ trans.saveHint }}</span>
-      <button @click="$emit('save-settings')" class="btn btn-primary btn-lg" :disabled="saving || hasPingNodeErrors || userAgentInvalid || appPasswordInvalid">{{ saving ? '⏳' : '💾' }} {{ saving ? trans.saving : trans.saveConfig }}</button>
+      <button @click="$emit('save-settings')" class="btn btn-primary btn-lg" :disabled="saving || hasPingNodeErrors || userAgentInvalid || appPasswordInvalid">
+        <Loader2 v-if="saving" :size="16" class="ui-spin" />
+        <Save v-else :size="16" />
+        <span>{{ saving ? trans.saving : trans.saveConfig }}</span>
+      </button>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { Eye, EyeOff, Loader2, Save, Search, Send, Upload } from '@lucide/vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 import PasskeyManager from './PasskeyManager.vue'
 import { FRONTEND_WS_TIMEOUT_MINUTES_MAX, HISTORY } from '../../../utils/constants.js'
@@ -966,15 +1027,53 @@ const commonNotificationTimezones = [
   'America/Los_Angeles'
 ]
 const EXPIRE_REMINDER_DAYS_MAX = 365
+const EXPIRE_REMINDER_PRESETS = [1, 3, 7]
+const OFFLINE_NOTIFY_MINUTES_MAX = 1440
+const OFFLINE_NOTIFY_PRESETS = [5, 10, 30]
 const CUSTOM_EXPIRE_REMINDER_VALUE = '__custom__'
+const CUSTOM_OFFLINE_NOTIFY_VALUE = '__custom__'
 const CUSTOM_NOTIFICATION_TIMEZONE_VALUE = '__custom__'
 const manualCustomExpireReminder = ref(false)
+const manualCustomOfflineNotify = ref(false)
 const manualCustomNotificationTimezone = ref(false)
 const isCommonNotificationTimezone = (value) => commonNotificationTimezones.includes(String(value || '').trim())
 
+const isPresetOfflineNotify = (value) => {
+  const minutes = String(value ?? '').trim()
+  return minutes === '' || minutes === '0' || OFFLINE_NOTIFY_PRESETS.includes(Number(minutes))
+}
+
+const selectedOfflineNotify = computed({
+  get: () => {
+    const currentMinutes = String(props.settings.tg_notify ?? '').trim()
+    if (manualCustomOfflineNotify.value || !isPresetOfflineNotify(currentMinutes)) {
+      return CUSTOM_OFFLINE_NOTIFY_VALUE
+    }
+    return currentMinutes || '0'
+  },
+  set: (value) => {
+    if (value === CUSTOM_OFFLINE_NOTIFY_VALUE) {
+      manualCustomOfflineNotify.value = true
+      const currentMinutes = Number(props.settings.tg_notify)
+      if (!Number.isInteger(currentMinutes) || currentMinutes < 1 || currentMinutes > OFFLINE_NOTIFY_MINUTES_MAX) {
+        props.settings.tg_notify = '15'
+      }
+      return
+    }
+    manualCustomOfflineNotify.value = false
+    props.settings.tg_notify = value
+  }
+})
+
+const showCustomOfflineNotify = computed(() => selectedOfflineNotify.value === CUSTOM_OFFLINE_NOTIFY_VALUE)
+
+const markCustomOfflineNotify = () => {
+  manualCustomOfflineNotify.value = true
+}
+
 const isPresetExpireReminder = (value) => {
   const reminder = String(value ?? '').trim()
-  return reminder === '0' || (Number.isInteger(Number(reminder)) && Number(reminder) >= 1 && Number(reminder) <= 7)
+  return reminder === '' || reminder === '0' || EXPIRE_REMINDER_PRESETS.includes(Number(reminder))
 }
 
 const selectedExpireReminder = computed({
@@ -1012,6 +1111,7 @@ watch(
   () => props.settings,
   () => {
     manualCustomExpireReminder.value = false
+    manualCustomOfflineNotify.value = false
   }
 )
 
@@ -1053,7 +1153,7 @@ const cspErrors = reactive({
 
 const offlineNotifyOptions = computed(() => [
   { value: '0', label: `${props.trans.disabled}` },
-  ...[5, 6, 7, 8, 9, 10, 15, 20, 30].map(minutes => {
+  ...OFFLINE_NOTIFY_PRESETS.map(minutes => {
     const label = props.trans.notifyOfflineMinutes
       ? props.trans.notifyOfflineMinutes.replace('{minutes}', minutes)
       : `${minutes} min`
@@ -1067,8 +1167,7 @@ const offlineNotifyOptions = computed(() => [
 
 const expireReminderOptions = computed(() => [
   { value: '0', label: `${props.trans.disabled}` },
-  ...Array.from({ length: 7 }, (_, index) => {
-    const days = index + 1
+  ...EXPIRE_REMINDER_PRESETS.map(days => {
     const label = props.trans.notifyExpireDays
       ? props.trans.notifyExpireDays.replace('{days}', days)
       : `Notify within ${days} days before expiration`

@@ -116,7 +116,11 @@
       </div>
 
       <div class="modal-footer flex-justify-between">
-        <button @click="$emit('copy-cmd')" class="btn btn-primary">{{ copied ? '✅ ' + trans.copied : '📋 ' + trans.copy }}</button>
+        <button @click="$emit('copy-cmd')" class="btn btn-primary">
+          <Check v-if="copied" :size="15" class="ui-pop" />
+          <Copy v-else :size="15" />
+          <span>{{ copied ? trans.copied : trans.copy }}</span>
+        </button>
         <button @click="$emit('close')" class="btn">{{ trans.cancel }}</button>
       </div>
     </div>
@@ -125,6 +129,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { Check, Copy } from '@lucide/vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 import { hasInvalidInstanceChars } from '../../../utils/instance-command.js'
 

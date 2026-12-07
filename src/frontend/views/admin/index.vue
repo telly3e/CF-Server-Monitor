@@ -2,6 +2,7 @@
   <div>
     <AdminLogin
       v-if="!isLoggedIn"
+      ref="adminLoginRef"
       :trans="trans"
       :is-multiple-mode="isMultipleMode"
       :api-bases="apiBases"
@@ -12,6 +13,7 @@
       :login-loading="loginLoading"
       :passkey-available="passkeyAvailable"
       :passkey-status="passkeyLoginStage"
+      :captcha-provider="captchaProvider"
       :turnstile-site-key="turnstileSiteKey"
       :turnstile-login-enabled="turnstileLoginEnabled"
       :turnstile-enabled="turnstileEnabled"
@@ -20,24 +22,23 @@
       @passkey-login="handlePasskeyLogin"
       @toggle-password="togglePassword"
       @api-index-change="handleApiIndexChange"
+      @pow-verified="handlePowVerified"
+      @pow-error="handlePowError"
+      @pow-reset="handlePowReset"
     />
 
-    <div v-else class="container admin-container" id="admin-content">
-      <TerminalHeader :title="trans.adminPanel" />
-      <div v-if="adminSiteLoading" class="admin-loading-overlay">
-        <div class="loading-content">
-          <div class="loading-spinner"></div>
-          <div class="loading-text">$ {{ trans.switchingSite }}</div>
-        </div>
-      </div>
-
-      <div class="main-panel">
-        <div class="panel-header">
-          <div class="panel-title">
-            <span class="prompt">$</span> {{ trans.sudoStatus }}
-          </div>
-          <div class="header-actions">
-            <button @click="refreshServers" class="btn" :disabled="adminSiteLoading">↻ {{ trans.refresh }}</button>
+    <div v-else class="admin-shell" id="admin-content">
+      <header class="admin-topbar-wrap">
+        <div class="admin-topbar">
+          <div class="admin-brand">
+            <div class="admin-brand-mark" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+              </svg>
+            </div>
+            <span class="admin-brand-title">{{ settings.site_title || 'CF Server Monitor' }}</span>
+            <span class="admin-brand-sep">/</span>
+            <span class="admin-brand-badge">{{ trans.adminPanel }}</span>
             <select
               v-if="isMultipleMode"
               v-model.number="selectedApiIndex"
@@ -54,58 +55,144 @@
               </option>
             </select>
             <HelpTooltip v-if="isMultipleMode" :text="trans.apiEndpoint" />
-            <button @click="logout" class="btn btn-red">🚪 {{ trans.logout }}</button>
+          </div>
+
+          <div class="admin-topbar-actions">
+            <div class="lang-select-wrapper">
+              <svg class="lang-select-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                <path d="M2 12h20"></path>
+              </svg>
+              <select
+                class="lang-select"
+                :value="headerLang"
+                :disabled="headerLangSwitching"
+                :aria-label="t('language')"
+                @change="handleHeaderLangSelect"
+              >
+                <option v-for="language in headerLanguages" :key="language.code" :value="language.code">
+                  {{ language.nativeLabel }}
+                </option>
+              </select>
+              <svg class="lang-select-chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+
+            <div class="theme-toggle">
+              <button
+                class="theme-btn"
+                :class="{ active: currentTheme === 'auto' }"
+                @click="setTheme('auto')"
+                aria-label="Auto - Follow System"
+              ><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg></button>
+              <button
+                class="theme-btn"
+                :class="{ active: currentTheme === 'dark' }"
+                @click="setTheme('dark')"
+                aria-label="Dark Mode"
+              ><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button>
+              <button
+                class="theme-btn"
+                :class="{ active: currentTheme === 'light' }"
+                @click="setTheme('light')"
+                aria-label="Light Mode"
+              ><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></button>
+            </div>
+
+            <button @click="refreshServers" class="admin-icon-btn" :disabled="adminSiteLoading" :title="trans.refresh">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span class="admin-btn-label">{{ trans.refresh }}</span>
+            </button>
+
+            <a href="/#/" class="admin-icon-btn" :title="trans.backToHome || 'Home'">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </a>
+
+            <button @click="logout" class="admin-icon-btn is-danger" :title="trans.logout">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+              <span class="admin-btn-label">{{ trans.logout }}</span>
+            </button>
           </div>
         </div>
 
-        <div class="stats-grid" id="stats-panel">
-          <div class="stat-card">
-            <div class="stat-main-value" id="stat-total">{{ stats.total }}</div>
-            <div class="stat-label">{{ trans.totalServers }}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-main-value" id="stat-online">{{ stats.online }}</div>
-            <div class="stat-label">{{ trans.online }}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-main-value" id="stat-offline">{{ stats.offline }}</div>
-            <div class="stat-label">{{ trans.offline }}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-main-value" id="stat-avg-cpu">{{ stats.avg_cpu }}%</div>
-            <div class="stat-label">{{ trans.avgCpu }}</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="main-panel">
-        <div class="tabs">
+        <nav class="admin-subnav" aria-label="Admin navigation">
           <button
-            class="tab-btn"
+            class="admin-subnav-tab"
             :class="{ active: activeTab === 'servers' }"
             @click="activeTab = 'servers'"
-          >{{ trans.servers }}</button>
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+            <span>{{ trans.servers }}</span>
+          </button>
           <button
-            class="tab-btn"
+            class="admin-subnav-tab"
             :class="{ active: activeTab === 'settings' }"
             @click="activeTab = 'settings'"
-          >{{ trans.settings }}</button>
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>{{ trans.settings }}</span>
+          </button>
           <button
-            class="tab-btn"
+            class="admin-subnav-tab"
             :class="{ active: activeTab === 'database' }"
             @click="activeTab = 'database'"
-          >{{ trans.dbManagement }}</button>
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+            <span>{{ trans.dbManagement }}</span>
+          </button>
           <button
-            class="tab-btn"
+            class="admin-subnav-tab"
             :class="{ active: activeTab === 'themeStore' }"
             @click="activeTab = 'themeStore'"
-          >{{ trans.themeStore }}</button>
-          <button
-            class="tab-btn"
-            :class="{ active: activeTab === 'donation' }"
-            @click="activeTab = 'donation'"
-          >{{ trans.donation }}</button>
+          >
+            <Palette class="ui-icon" :size="15" />
+            <span>{{ trans.themeStore }}</span>
+          </button>
+        </nav>
+      </header>
+
+      <div class="container admin-container">
+        <div v-if="adminSiteLoading" class="admin-loading-overlay">
+          <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">{{ trans.switchingSite }}</div>
+          </div>
         </div>
+
+        <section class="admin-kpi-grid" id="stats-panel">
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-header">
+              <span class="admin-kpi-label">{{ trans.totalServers }}</span>
+              <span class="admin-kpi-dot is-brand"></span>
+            </div>
+            <div class="admin-kpi-value" id="stat-total">{{ stats.total }}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-header">
+              <span class="admin-kpi-label">{{ trans.online }}</span>
+              <span class="admin-kpi-dot is-online"></span>
+            </div>
+            <div class="admin-kpi-value" id="stat-online">{{ stats.online }}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-header">
+              <span class="admin-kpi-label">{{ trans.offline }}</span>
+              <span class="admin-kpi-dot is-offline"></span>
+            </div>
+            <div class="admin-kpi-value" id="stat-offline">{{ stats.offline }}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-header">
+              <span class="admin-kpi-label">{{ trans.avgCpu }}</span>
+              <span class="admin-kpi-dot is-blue"></span>
+            </div>
+            <div class="admin-kpi-value" id="stat-avg-cpu">{{ stats.avg_cpu }}%</div>
+          </div>
+        </section>
+
+        <div class="admin-workspace-panel">
 
         <ServerTable
           v-model:new-server-name="newServerName"
@@ -182,11 +269,6 @@
           @theme-options-applied="handleThemeOptionsApplied"
           @alert-message="alertMessage = $event"
         />
-
-        <DonationPanel
-          :trans="trans"
-          :active-tab="activeTab"
-        />
       </div>
 
       <EditServerModal
@@ -222,7 +304,7 @@
 
           <div class="danger-box mb-4">
             <div class="flex-center-gap-sm mb-2">
-              <span class="danger-icon text-xl">⚠️</span>
+              <AlertTriangle class="ui-icon text-red" :size="18" />
               <span class="danger-label">{{ trans.autoUpdateRiskTitle }}</span>
             </div>
             <p class="text-secondary text-sm line-height-1-6">
@@ -330,13 +412,13 @@
       <div id="dbModal" class="modal-overlay" :class="{ active: showDbModal }">
         <div class="modal-dialog">
           <div class="modal-header">
-            <div class="modal-title">$ {{ dbOperation === 'clearHistory' ? 'CLEAR HISTORY' : 'ALTER DATABASE' }}</div>
+            <div class="modal-title">{{ dbOperation === 'clearHistory' ? trans.clearHistory : trans.upgradeDatabase }}</div>
             <button class="modal-close" @click="closeDbModal" :disabled="dbLoading">✕</button>
           </div>
 
           <div v-if="dbOperation === 'clearHistory'" class="mb-4">
             <div class="flex-center-gap-sm mb-3">
-              <span class="danger-icon text-xl">⚠️</span>
+              <AlertTriangle class="ui-icon text-red" :size="18" />
               <span class="danger-label">{{ trans.dangerOperation }}</span>
             </div>
             <p class="text-secondary text-sm line-height-1-6">
@@ -346,7 +428,7 @@
 
           <div v-if="dbOperation === 'upgrade'" class="mb-4">
             <div class="flex-center-gap-sm mb-3">
-              <span class="warning-icon text-xl">ℹ️</span>
+              <Info class="ui-icon" style="color: var(--accent-yellow)" :size="18" />
               <span style="color: var(--accent-yellow); font-weight: 600;">{{ trans.upgradeDatabase }}</span>
             </div>
             <p class="text-secondary text-sm line-height-1-6">
@@ -356,8 +438,10 @@
 
           <div v-if="dbResult" :class="dbResult.success ? 'warning-box' : 'danger-box'" class="mb-4">
             <div class="flex-center-gap-sm">
+              <CheckCircle2 v-if="dbResult.success" class="ui-icon" style="color: var(--accent-green)" :size="16" />
+              <XCircle v-else class="ui-icon" style="color: var(--accent-red)" :size="16" />
               <span :style="{ color: dbResult.success ? 'var(--accent-green)' : 'var(--accent-red)', fontWeight: '600' }">
-                {{ dbResult.success ? '✅' : '❌' }} {{ getMessage(dbResult.message) || (dbResult.success ? trans.operationSuccess : trans.operationFailed) }}
+                {{ getMessage(dbResult.message) || (dbResult.success ? trans.operationSuccess : trans.operationFailed) }}
               </span>
             </div>
             <div v-if="dbResult.error" class="text-red mt-2">
@@ -382,7 +466,7 @@
       <div v-if="d1UsageResult" id="d1UsageModal" class="modal-overlay active">
         <div class="modal-dialog">
           <div class="modal-header">
-            <div class="modal-title">$ D1, Workers & Durable Objects quota --utc</div>
+            <div class="modal-title">D1, Workers &amp; Durable Objects Quota (UTC)</div>
             <button class="modal-close" @click="d1UsageResult = null">✕</button>
           </div>
 
@@ -541,13 +625,13 @@
       <div v-if="validationError" id="validationErrorModal" class="modal-overlay active">
         <div class="modal-dialog">
           <div class="modal-header">
-            <div class="modal-title">$ {{ trans.validationError }}</div>
+            <div class="modal-title">{{ trans.validationError }}</div>
             <button class="modal-close" @click="validationError = null">✕</button>
           </div>
 
           <div class="danger-box mb-4">
             <div class="flex-center-gap-sm">
-              <span class="danger-icon text-xl">⚠️</span>
+              <AlertTriangle class="ui-icon text-red" :size="18" />
               <span class="danger-label">{{ validationError }}</span>
             </div>
           </div>
@@ -562,21 +646,23 @@
       <div v-if="saveResult" class="modal-overlay active">
         <div class="modal-dialog">
           <div class="modal-header">
-            <div class="modal-title">$ save --result</div>
+            <div class="modal-title">{{ saveResult.success ? trans.saveSuccess : trans.operationFailed }}</div>
             <button class="modal-close" @click="saveResult = null">✕</button>
           </div>
 
           <div v-if="saveResult.success" class="success-box mb-4">
             <div class="flex-center-gap-sm">
+              <CheckCircle2 class="ui-icon" style="color: var(--accent-green)" :size="16" />
               <span style="color: var(--accent-green); font-weight: 600;">
-                ✅ {{ saveResult.message || trans.saveSuccess }}
+                {{ saveResult.message || trans.saveSuccess }}
               </span>
             </div>
           </div>
 
           <div v-else class="danger-box mb-4">
             <div class="flex-center-gap-sm">
-              <span class="danger-label">❌ {{ saveResult.error }}</span>
+              <XCircle class="ui-icon" style="color: var(--accent-red)" :size="16" />
+              <span class="danger-label">{{ saveResult.error }}</span>
             </div>
           </div>
 
@@ -590,7 +676,7 @@
       <div v-if="alertMessage" class="modal-overlay active">
         <div class="modal-dialog">
           <div class="modal-header">
-            <div class="modal-title">$ alert</div>
+            <div class="modal-title">{{ trans.notice || 'Notice' }}</div>
             <button class="modal-close" @click="alertMessage = null">✕</button>
           </div>
 
@@ -606,6 +692,7 @@
       </div>
 
       <Footer />
+      </div>
     </div>
   </div>
 </template>
@@ -614,15 +701,14 @@
 import { ref, computed, onMounted, onScopeDispose, watch, nextTick, inject } from 'vue'
 import { startAuthentication, WebAuthnAbortService } from '@simplewebauthn/browser'
 import { useRoute, useRouter } from 'vue-router'
-import TerminalHeader from '../../components/TerminalHeader.vue'
 import Footer from '../../components/Footer.vue'
 import HelpTooltip from '../../components/HelpTooltip.vue'
 import AdminLogin from './components/AdminLogin.vue'
 import ServerTable from './components/ServerTable.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 import DatabasePanel from './components/DatabasePanel.vue'
+import { AlertTriangle, CheckCircle2, Info, Palette, XCircle } from '@lucide/vue'
 import ThemeStorePanel from './components/ThemeStorePanel.vue'
-import DonationPanel from './components/DonationPanel.vue'
 import EditServerModal from './components/EditServerModal.vue'
 import BatchEditServersModal from './components/BatchEditServersModal.vue'
 import DeleteServerModal from './components/DeleteServerModal.vue'
@@ -638,7 +724,8 @@ import {
   buildCustomInstallCommand,
   buildUninstallCommand
 } from '../../utils/install-command.js'
-import { normalizeLanguagePreference, normalizeNotificationLanguagePreference, t, useTranslation } from '../../utils/i18n'
+import { LANGUAGES, getLanguage, normalizeLanguagePreference, normalizeNotificationLanguagePreference, setLanguage, t, useTranslation } from '../../utils/i18n'
+import { useTheme } from '../../composables/useTheme'
 import { PING_NODE_FIELDS, validatePingNode } from '../../utils/pingNode.js'
 import { normalizeDisplayMode, resolveDisplayMode } from '../../utils/displayMode.js'
 import { applyMikusThemeOptions } from '../../utils/themeOptions.js'
@@ -656,6 +743,41 @@ import {
 } from '../../../shared/trafficCycle.js'
 
 const trans = useTranslation()
+const { currentTheme, setTheme } = useTheme()
+const headerLanguages = LANGUAGES
+const headerLang = ref(getLanguage())
+const headerLangSwitching = ref(false)
+
+const handleHeaderLangSelect = async (event) => {
+  const lang = event.target.value
+  if (lang === headerLang.value) return
+  headerLangSwitching.value = true
+  const changed = await setLanguage(lang)
+  headerLangSwitching.value = false
+  if (changed) {
+    headerLang.value = lang
+  } else {
+    event.target.value = headerLang.value
+  }
+}
+
+const syncHeaderLang = (e) => {
+  if (e?.detail?.lang) {
+    headerLang.value = e.detail.lang
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.body.classList.add('admin-console')
+}
+onScopeDispose(() => {
+  if (typeof document !== 'undefined') {
+    document.body.classList.remove('admin-console')
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('languageChanged', syncHeaderLang)
+  }
+})
 const route = useRoute()
 const router = useRouter()
 const appConfig = inject('appConfig', {})
@@ -1024,6 +1146,8 @@ const settings = ref({
   notification_webhook_headers: '',
   notification_webhook_body: '{\n  "title": "{{emoji}} {{event}}",\n  "content": "{{notification}}"\n}',
   notification_template: '{{emoji}}【CF Server Monitor】{{event}}\n\n{{message}}\n\n{{time}}',
+  captcha_provider: 'turnstile',
+  pow_difficulty: 'medium',
   turnstile_enabled: false,
   turnstile_login_enabled: false,
   turnstile_site_key: '',
@@ -1076,12 +1200,27 @@ const { visibility: passwordVisible, toggle: togglePassword } = usePasswordVisib
   'login', 'tgBotToken', 'tgChatId', 'notificationWebhookUrl', 'smtpPassword', 'turnstileSecret', 'cloudflareToken', 'jwtSecret', 'ua', 'appPassword', 'password', 'confirmPassword'
 ])
 
+const adminLoginRef = ref(null)
 const {
+  captchaProvider,
   turnstileEnabled, turnstileLoginEnabled, turnstileSiteKey,
   turnstileToken, turnstileVerified,
   hasSharedTurnstileVerified, loadTurnstileConfig: loadTurnstileConfigBase,
-  renderTurnstile, resetTurnstile, clearTurnstile
+  renderTurnstile, resetTurnstile, setCaptchaToken, clearTurnstile
 } = useTurnstile()
+
+const handlePowVerified = (token) => {
+  setCaptchaToken(token)
+  loginError.value = ''
+}
+
+const handlePowError = () => {
+  setCaptchaToken('')
+}
+
+const handlePowReset = () => {
+  setCaptchaToken('')
+}
 
 const loginConfigReady = ref(false)
 let loginConfigRequestVersion = 0
@@ -1379,6 +1518,7 @@ const handleLogin = async () => {
     loginForm.value.password = ''
     clearTurnstile()
     resetTurnstile('#admin-turnstile-container')
+    adminLoginRef.value?.resetPow()
   }
   loginLoading.value = false
 }
@@ -1425,6 +1565,7 @@ const handlePasskeyLogin = async () => {
     loginError.value = error?.message === 'passkeyRateLimited' ? trans.value.passkeyRateLimited : trans.value.passkeyFailed
     clearTurnstile()
     resetTurnstile('#admin-turnstile-container')
+    adminLoginRef.value?.resetPow()
   } finally {
     preparedPasskeyOptions.clear()
     passkeyPromptActive = false
@@ -1581,6 +1722,8 @@ const loadSettings = async () => {
         notification_webhook_headers: settingsData.notification_webhook_headers || '',
         notification_webhook_body: settingsData.notification_webhook_body || '{\n  "title": "{{emoji}} {{event}}",\n  "content": "{{notification}}"\n}',
         notification_template: settingsData.notification_template || '{{emoji}}【CF Server Monitor】{{event}}\n\n{{message}}\n\n{{time}}',
+        captcha_provider: settingsData.captcha_provider === 'pow' ? 'pow' : 'turnstile',
+        pow_difficulty: ['low', 'medium', 'high'].includes(settingsData.pow_difficulty) ? settingsData.pow_difficulty : 'medium',
         turnstile_enabled: settingsData.turnstile_enabled === 'true',
         turnstile_login_enabled: settingsData.turnstile_login_enabled === 'true',
         turnstile_site_key: settingsData.turnstile_site_key || '',
@@ -1693,7 +1836,7 @@ const saveSettings = async () => {
     }
   }
 
-  if (settings.value.turnstile_enabled || settings.value.turnstile_login_enabled) {
+  if (settings.value.captcha_provider !== 'pow' && (settings.value.turnstile_enabled || settings.value.turnstile_login_enabled)) {
     if (!settings.value.turnstile_site_key || settings.value.turnstile_site_key.trim().length === 0) {
       validationError.value = trans.value.turnstileSiteKeyRequired
       return
@@ -1784,6 +1927,8 @@ const saveSettings = async () => {
       notification_webhook_headers: settings.value.notification_webhook_headers,
       notification_webhook_body: settings.value.notification_webhook_body,
       notification_template: settings.value.notification_template,
+      captcha_provider: settings.value.captcha_provider === 'pow' ? 'pow' : 'turnstile',
+      pow_difficulty: ['low', 'medium', 'high'].includes(settings.value.pow_difficulty) ? settings.value.pow_difficulty : 'medium',
       turnstile_enabled: settings.value.turnstile_enabled ? 'true' : 'false',
       turnstile_login_enabled: settings.value.turnstile_login_enabled ? 'true' : 'false',
       turnstile_site_key: settings.value.turnstile_site_key,
@@ -2666,6 +2811,12 @@ watch(() => route.query.apiIndex, async (value) => {
 })
 
 onMounted(() => {
+  if (typeof document !== 'undefined') {
+    document.body.classList.add('admin-console')
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('languageChanged', syncHeaderLang)
+  }
   initAdmin()
 })
 </script>

@@ -5,12 +5,16 @@
 
       <div class="settings-grid">
         <div class="form-group">
-          <button @click="$emit('open-db-modal', 'upgrade')" class="btn btn-primary btn-lg" :disabled="dbLoading">⬆️ {{ trans.upgradeDatabase }}</button>
+          <button @click="$emit('open-db-modal', 'upgrade')" class="btn btn-primary btn-lg" :disabled="dbLoading">
+            <ArrowUpCircle :size="16" /> {{ trans.upgradeDatabase }}
+          </button>
           <p class="text-muted text-sm mt-2">{{ trans.upgradeDesc }}</p>
         </div>
 
         <div class="form-group">
-          <button @click="$emit('open-db-modal', 'clearHistory')" class="btn btn-red btn-lg" :disabled="dbLoading">🗑️ {{ trans.clearHistory }}</button>
+          <button @click="$emit('open-db-modal', 'clearHistory')" class="btn btn-red btn-lg" :disabled="dbLoading">
+            <Trash2 :size="16" /> {{ trans.clearHistory }}
+          </button>
           <p class="text-muted text-sm mt-2">{{ trans.clearHistoryDesc }}</p>
         </div>
       </div>
@@ -22,10 +26,14 @@
       <div class="settings-grid">
         <div class="form-group">
           <button @click="handleExport" class="btn btn-primary btn-lg" :disabled="dbLoading || exporting">
-            {{ exporting ? trans.exporting : '📤 ' + trans.exportServers }}
+            <Loader2 v-if="exporting" :size="16" class="ui-spin" />
+            <Download v-else :size="16" />
+            <span>{{ exporting ? trans.exporting : trans.exportServers }}</span>
           </button>
-          <p v-if="exportNotice" class="text-sm mt-2" :style="{ color: exportNotice.success ? 'var(--accent-green)' : 'var(--accent-red)' }">
-            {{ exportNotice.success ? '✅' : '❌' }} {{ exportNotice.text }}
+          <p v-if="exportNotice" class="text-sm mt-2 inline-icon-text" :style="{ color: exportNotice.success ? 'var(--accent-green)' : 'var(--accent-red)' }">
+            <CheckCircle2 v-if="exportNotice.success" :size="14" />
+            <XCircle v-else :size="14" />
+            <span>{{ exportNotice.text }}</span>
           </p>
         </div>
 
@@ -38,7 +46,9 @@
             @change="handleFileSelect"
           />
           <button @click="$refs.fileInput.click()" class="btn btn-lg" :disabled="dbLoading || importing">
-            {{ importing ? trans.importing : '📥 ' + trans.importServers }}
+            <Loader2 v-if="importing" :size="16" class="ui-spin" />
+            <Upload v-else :size="16" />
+            <span>{{ importing ? trans.importing : trans.importServers }}</span>
           </button>
         </div>
       </div>
@@ -48,8 +58,10 @@
       <div v-if="importResult" class="mt-3">
         <div :class="importResult.success ? 'warning-box' : 'danger-box'" class="mb-2">
           <div class="flex-center-gap-sm">
+            <CheckCircle2 v-if="importResult.success" :size="16" style="color: var(--accent-green)" />
+            <XCircle v-else :size="16" style="color: var(--accent-red)" />
             <span :style="{ color: importResult.success ? 'var(--accent-green)' : 'var(--accent-red)', fontWeight: '600' }">
-              {{ importResult.success ? '✅' : '❌' }} {{ trans.importResult }}
+              {{ trans.importResult }}
             </span>
           </div>
           <div class="mt-2 text-sm">
@@ -67,6 +79,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ArrowUpCircle, CheckCircle2, Download, Loader2, Trash2, Upload, XCircle } from '@lucide/vue'
 import { adminApi } from '../../../utils/api'
 import { parseServerBackup } from '../../../utils/backup'
 

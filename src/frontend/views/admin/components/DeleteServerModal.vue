@@ -9,7 +9,7 @@
 
       <div class="mb-4">
         <div class="flex-center-gap-sm mb-3">
-          <span class="danger-icon text-xl">⚠️</span>
+          <AlertTriangle :size="18" style="color: var(--accent-red)" />
           <span class="danger-label">{{ trans.dangerWarning }}</span>
         </div>
         <p class="text-secondary text-sm line-height-1-6">
@@ -113,7 +113,10 @@
           rows="8"
         />
         <input v-else type="text" readonly :value="uninstallCommand" class="cmd-input flex-1">
-        <button @click="$emit('copy-uninstall')" class="btn btn-icon btn-green ml-2" :aria-label="trans.copy">{{ uninstallCopied ? '✅' : '📋' }}</button>
+        <button @click="$emit('copy-uninstall')" class="btn btn-icon btn-green ml-2" :aria-label="trans.copy">
+          <Check v-if="uninstallCopied" :size="14" class="ui-pop" />
+          <Copy v-else :size="14" />
+        </button>
       </div>
 
       <div class="modal-footer flex-justify-between">
@@ -126,6 +129,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { AlertTriangle, Check, Copy } from '@lucide/vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 import { hasInvalidInstanceChars } from '../../../utils/instance-command.js'
 

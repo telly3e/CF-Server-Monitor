@@ -5,7 +5,7 @@
 
       <div class="warning-box mb-4">
         <div class="flex-center-gap-sm">
-          <span class="warning-icon text-xl">⚠️</span>
+          <AlertTriangle :size="16" style="color: var(--accent-yellow)" />
           <span style="color: var(--accent-yellow); font-weight: 600;">{{ trans.themeStoreWarning }}</span>
         </div>
         <p class="text-secondary text-sm mt-2" style="line-height: 1.6;">{{ trans.themeStoreWarningDesc }}</p>
@@ -37,18 +37,18 @@
             @click="previewCustomTheme"
             class="btn"
             :disabled="!customThemeUrl || previewingThemeId === '__custom__'"
-          >👁 {{ previewingThemeId === '__custom__' ? trans.saving : trans.preview }}</button>
+          ><Eye :size="14" /> {{ previewingThemeId === '__custom__' ? trans.saving : trans.preview }}</button>
           <button
             @click="applyCustomTheme"
             class="btn btn-primary"
             :disabled="!customThemeUrl || applyingThemeId === '__custom__'"
-          >⇄ {{ applyingThemeId === '__custom__' ? trans.saving : trans.applyCustomTheme }}</button>
+          ><ArrowLeftRight :size="14" /> {{ applyingThemeId === '__custom__' ? trans.saving : trans.applyCustomTheme }}</button>
           <button
             v-if="currentThemeUrl"
             @click="clearTheme"
             class="btn"
             :disabled="applyingThemeId === '__builtin__'"
-          >↩ {{ trans.useBuiltinTheme }}</button>
+          ><RotateCcw :size="14" /> {{ trans.useBuiltinTheme }}</button>
         </div>
       </div>
 
@@ -59,10 +59,10 @@
 
       <div v-else-if="error" class="danger-box mb-4">
         <div class="flex-center-gap-sm">
-          <span class="danger-icon text-xl">❌</span>
+          <XCircle :size="16" style="color: var(--accent-red)" />
           <span class="danger-label">{{ error }}</span>
         </div>
-        <button @click="loadThemes" class="btn btn-lg mt-2">↻ {{ trans.refresh }}</button>
+        <button @click="loadThemes" class="btn btn-lg mt-2"><RefreshCw :size="14" /> {{ trans.refresh }}</button>
       </div>
 
       <div class="theme-grid">
@@ -136,8 +136,8 @@
 
             <!-- 当前选中版本信息 -->
             <div v-if="getSelectedVersion(theme)" class="theme-version-info">
-              <div v-if="getSelectedVersion(theme).releaseDate" class="version-date">
-                📅 {{ getSelectedVersion(theme).releaseDate }}
+              <div v-if="getSelectedVersion(theme).releaseDate" class="version-date inline-icon-text">
+                <Calendar :size="13" /> {{ getSelectedVersion(theme).releaseDate }}
               </div>
               <div v-if="getSelectedVersion(theme).changelog" class="version-changelog">
                 <div class="changelog-label">{{ trans.changelog }}</div>
@@ -150,13 +150,13 @@
                 @click="previewTheme(theme)"
                 class="btn btn-sm"
                 :disabled="!getSelectedThemeUrl(theme) || previewingThemeId === theme.id"
-              >👁 {{ previewingThemeId === theme.id ? trans.saving : trans.preview }}</button>
+              ><Eye :size="13" /> {{ previewingThemeId === theme.id ? trans.saving : trans.preview }}</button>
               <button
                 @click="applyTheme(theme)"
                 class="btn btn-sm btn-primary"
                 :disabled="!getSelectedThemeUrl(theme) || applyingThemeId === theme.id"
-              >⇄ {{ applyingThemeId === theme.id ? trans.saving : trans.switchTheme }}</button>
-              <a v-if="getSafeExternalUrl(theme.url)" :href="getSafeExternalUrl(theme.url)" target="_blank" rel="noopener noreferrer" class="btn btn-sm">↗ {{ trans.view }}</a>
+              ><ArrowLeftRight :size="13" /> {{ applyingThemeId === theme.id ? trans.saving : trans.switchTheme }}</button>
+              <a v-if="getSafeExternalUrl(theme.url)" :href="getSafeExternalUrl(theme.url)" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><ExternalLink :size="13" /> {{ trans.view }}</a>
             </div>
           </div>
         </div>
@@ -190,6 +190,7 @@
 
 <script setup>
 import { computed, ref, watch, reactive } from 'vue'
+import { AlertTriangle, ArrowLeftRight, Calendar, ExternalLink, Eye, RefreshCw, RotateCcw, XCircle } from '@lucide/vue'
 import http from '../../../utils/http'
 import { currentLang } from '../../../utils/i18n'
 import { adminApi } from '../../../utils/api'
@@ -842,8 +843,9 @@ watch(
 }
 
 .theme-custom-form .form-input {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 180px;
+  min-height: 36px;
 }
 
 @media (max-width: 720px) {
@@ -851,6 +853,11 @@ watch(
   .theme-custom-form {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .theme-custom-form .form-input {
+    flex: none;
+    width: 100%;
   }
 
   .theme-custom-form .btn {
@@ -871,9 +878,10 @@ watch(
 }
 
 .theme-current-value {
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-primary);
-  font-family: var(--terminal-font);
+  font-family: var(--admin-font-sans, inherit);
   word-break: break-all;
 }
 
@@ -894,12 +902,12 @@ watch(
 }
 
 .theme-card:hover {
-  border-color: var(--accent-green);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  border-color: var(--border-active);
+  box-shadow: var(--admin-shadow-md, 0 4px 16px rgba(0, 0, 0, 0.12));
 }
 
 .theme-card.active {
-  border-color: var(--accent-green);
+  border-color: var(--admin-brand, var(--accent-green));
 }
 
 .theme-space {
@@ -954,26 +962,28 @@ watch(
   font-size: 11px;
   color: var(--text-secondary);
   background: var(--bg-hover, rgba(255,255,255,0.05));
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-family: var(--terminal-font);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  font-family: var(--admin-font-mono, monospace);
 }
 
 .theme-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
   margin-bottom: 8px;
 }
 
 .theme-tag {
   font-size: 11px;
+  font-weight: 500;
   padding: 2px 8px;
-  background: var(--accent-green);
-  color: var(--color-inherit, #fff);
-  border-radius: 3px;
-  font-family: var(--terminal-font);
-  opacity: 0.85;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  font-family: var(--admin-font-sans, inherit);
 }
 
 .theme-desc {
@@ -1010,19 +1020,21 @@ watch(
 .version-select {
   flex: 1;
   min-width: 0;
-  font-size: 11px;
-  padding: 4px 8px;
-  background: var(--bg-secondary, #1a1a2e);
-  border: 1px solid var(--border-color);
-  border-radius: 3px;
+  height: 32px;
+  font-size: 12px;
+  padding: 0 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
   color: var(--text-primary);
-  font-family: var(--terminal-font);
+  font-family: var(--admin-font-sans, inherit);
   cursor: pointer;
 }
 
 .version-select:focus {
   outline: none;
-  border-color: var(--accent-green);
+  border-color: var(--text-primary);
+  box-shadow: var(--admin-focus-ring);
 }
 
 .version-load-btn {

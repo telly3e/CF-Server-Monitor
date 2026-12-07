@@ -10,6 +10,7 @@ import {
 } from '../../../utils/turnstile'
 
 export function useTurnstile() {
+  const captchaProvider = ref('turnstile')
   const turnstileEnabled = ref(false)
   const turnstileLoginEnabled = ref(false)
   const turnstileSiteKey = ref('')
@@ -66,14 +67,15 @@ export function useTurnstile() {
   const applyTurnstileConfig = async (config) => {
     if (!config) return false
 
+    captchaProvider.value = config.captcha_provider === 'pow' ? 'pow' : 'turnstile'
     turnstileEnabled.value = isTurnstileValueEnabled(config.turnstile_enabled)
     turnstileLoginEnabled.value = isTurnstileValueEnabled(config.turnstile_login_enabled)
 
-    const requiresTurnstile = turnstileEnabled.value || turnstileLoginEnabled.value
-    turnstileSiteKey.value = requiresTurnstile ? (config.turnstile_site_key || '') : ''
+    const requiresCaptcha = turnstileEnabled.value || turnstileLoginEnabled.value
+    turnstileSiteKey.value = (captchaProvider.value === 'turnstile' && requiresCaptcha) ? (config.turnstile_site_key || '') : ''
     turnstileVerified.value = turnstileEnabled.value && (config.verified === true || hasSharedTurnstileVerified())
 
-    if (turnstileSiteKey.value && (turnstileLoginEnabled.value || (turnstileEnabled.value && !turnstileVerified.value))) {
+    if (captchaProvider.value === 'turnstile' && turnstileSiteKey.value && (turnstileLoginEnabled.value || (turnstileEnabled.value && !turnstileVerified.value))) {
       await loadTurnstileScript()
       return true
     }
@@ -109,12 +111,22 @@ export function useTurnstile() {
     }
   }
 
+  const setCaptchaToken = (token) => {
+    turnstileToken.value = token || ''
+    if (token) {
+      setTurnstileToken(token)
+    } else {
+      clearTurnstileToken()
+    }
+  }
+
   const clearTurnstile = () => {
     turnstileToken.value = ''
     clearTurnstileToken()
   }
 
   return {
+    captchaProvider,
     turnstileEnabled,
     turnstileLoginEnabled,
     turnstileSiteKey,
@@ -124,6 +136,7 @@ export function useTurnstile() {
     loadTurnstileConfig,
     renderTurnstile,
     resetTurnstile,
+    setCaptchaToken,
     clearTurnstile
   }
 }

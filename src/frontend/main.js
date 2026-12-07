@@ -4,6 +4,7 @@ import router from './router'
 import { ADMIN_ENTRY_URL, isAdminPath } from './router/adminEntryUrl'
 import './styles/main.css'
 import './styles/light.css'
+import './styles/admin-modern.css'
 import { STORAGE } from './utils/constants'
 import { applyDefaultLanguage, currentLang, normalizeLanguagePreference, resolveLanguagePreference, translations } from './utils/i18n'
 import { http, DEFAULT_REQUEST_TIMEOUT_MS } from './utils/http'
@@ -21,6 +22,7 @@ import {
   loadTurnstileScript,
   setTurnstileToken
 } from './utils/turnstile'
+import { fetchPowChallenge, solvePowChallenge } from './utils/powSolver'
 
 const getTranslation = () => {
   const lang = currentLang.value || resolveLanguagePreference(localStorage.getItem(STORAGE.LANGUAGE_PREFERENCE) || 'auto')
@@ -120,6 +122,7 @@ async function fetchConfig() {
       }
     }
 
+    const captchaProvider = data.captcha_provider === 'pow' ? 'pow' : 'turnstile'
     const turnstileEnabled = isTurnstileValueEnabled(data.turnstile_enabled)
     const turnstileLoginEnabled = isTurnstileValueEnabled(data.turnstile_login_enabled)
     const turnstileSiteKey = data.turnstile_site_key || ''
@@ -143,6 +146,7 @@ async function fetchConfig() {
     LAST_AGENT_VERSION.value = lastAgentVersion
 
     return {
+      captcha_provider: captchaProvider,
       turnstile_enabled: turnstileEnabled,
       turnstile_login_enabled: turnstileLoginEnabled,
       turnstile_site_key: turnstileSiteKey,
@@ -245,6 +249,54 @@ const showTurnstileUnsupported = () => {
 
 const showTurnstileSiteKeyMismatch = () => {
   showTurnstileError(trans().turnstileSiteKeyMismatch, trans().turnstileSiteKeyMismatchDesc)
+}
+
+const renderStartupPow = async (apiIndex = 0) => {
+  const loading = document.getElementById('loading')
+  const circumference = 2 * Math.PI * 11
+  const updateUi = (pct, label) => {
+    if (!loading) return
+    const offset = circumference * (1 - Math.max(0, Math.min(100, pct)) / 100)
+    loading.innerHTML = `
+      <div class="loading-content" style="max-width:340px;width:90%;">
+        <div style="display:flex;align-items:center;gap:12px;width:100%;height:58px;padding:0 14px;border-radius:10px;border:1px solid var(--border-color, rgba(255,255,255,0.14));background:var(--bg-card, #111113);color:var(--text-primary, #ededed);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;">
+          <svg width="24" height="24" viewBox="0 0 28 28" style="transform:rotate(-90deg);flex-shrink:0;">
+            <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(128,128,128,0.22)" stroke-width="2.6"></circle>
+            <circle cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"></circle>
+          </svg>
+          <span style="flex:1;font-weight:500;">${label}</span>
+          <span style="font-size:11px;opacity:0.65;font-variant-numeric:tabular-nums;">${pct}%</span>
+        </div>
+      </div>
+    `
+  }
+
+  try {
+    updateUi(5, trans().powVerifying || 'Verifying...')
+    const challenge = await fetchPowChallenge(apiIndex)
+    const token = await solvePowChallenge(challenge, {
+      onProgress: (pct) => updateUi(pct, trans().powVerifying || 'Verifying...')
+    })
+    setTurnstileToken(token)
+    const result = await http.getByIndex('/api/config', apiIndex, {
+      includeAuth: false,
+      includeTurnstile: true,
+      autoRedirect: false,
+      timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS
+    })
+    const verified = !result.error && result.data && result.data.verified === true
+    if (!verified) {
+      clearTurnstileToken()
+      showTurnstileError(trans().verificationFailed, trans().refreshToRetry)
+      return false
+    }
+    return true
+  } catch (e) {
+    console.error('PoW verification error:', e)
+    clearTurnstileToken()
+    showTurnstileError(trans().verificationError, trans().refreshToRetry)
+    return false
+  }
 }
 
 const renderStartupTurnstile = async (siteKey, apiIndex) => {
@@ -354,9 +406,14 @@ async function initApp() {
   await applyDefaultLanguage(config?.default_language)
   applyStartupThemeOptions(config)
 
-  // 仅全局模式需要在启动时验证 Turnstile；登录模式在 Admin 页面的登录表单中验证
+  // 仅全局模式需要在启动时验证；登录模式在 Admin 页面的登录表单中验证
   if (config.turnstile_enabled) {
-    if (isMultipleMode) {
+    if (config.captcha_provider === 'pow') {
+      if (!config.verified) {
+        const verified = await renderStartupPow(config.turnstile_api_index || 0)
+        if (!verified) return
+      }
+    } else if (isMultipleMode) {
       if (!config.verified && config.turnstile_site_key) {
         const verified = await renderStartupTurnstile(config.turnstile_site_key, config.turnstile_api_index || 0)
         if (!verified) return

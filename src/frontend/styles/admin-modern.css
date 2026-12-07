@@ -1,0 +1,1843 @@
+/* ==========================================================================
+   Cloudflare / Vercel Style Admin Console Theme
+   Scoped strictly to `body.admin-console` so public frontend themes stay intact.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* --------------------------------------------------------------------------
+   1. Design Tokens (Vercel Dark & Cloudflare/Vercel Light)
+   -------------------------------------------------------------------------- */
+body.admin-console {
+  --admin-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --admin-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Surfaces - Vercel Dark */
+  --bg-primary: #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-card: #0a0a0a;
+  --bg-card-solid: #0a0a0a;
+  --bg-hover: #141416;
+  --bg-hover-solid: #18181b;
+  --admin-surface-elevated: #111113;
+  --admin-header-bg: rgba(0, 0, 0, 0.82);
+
+  /* Borders */
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-active: rgba(255, 255, 255, 0.24);
+  --admin-border-subtle: rgba(255, 255, 255, 0.06);
+
+  /* Typography */
+  --text-primary: #ededed;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  /* Brand & Semantic Accents */
+  --admin-brand: #f6821f;
+  --admin-primary-bg: #ededed;
+  --admin-primary-fg: #09090b;
+  --admin-primary-hover: #ffffff;
+  --accent-green: #10b981;
+  --accent-blue: #3b82f6;
+  --accent-purple: #a855f7;
+  --accent-pink: #ec4899;
+  --accent-yellow: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-cyan: #06b6d4;
+
+  /* Inputs */
+  --input-bg: #09090b;
+  --input-border: rgba(255, 255, 255, 0.14);
+  --admin-focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.14);
+
+  /* Shadows & Radii */
+  --admin-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --admin-shadow-md: 0 8px 30px rgba(0, 0, 0, 0.55);
+  --admin-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.75);
+  --admin-radius-sm: 6px;
+  --admin-radius-md: 8px;
+  --admin-radius-lg: 12px;
+
+  font-family: var(--admin-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color-scheme: dark;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body.admin-console.light {
+  /* Surfaces - Cloudflare / Vercel Light */
+  --bg-primary: #fafafa;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-solid: #ffffff;
+  --bg-hover: #f4f4f5;
+  --bg-hover-solid: #f4f4f5;
+  --admin-surface-elevated: #ffffff;
+  --admin-header-bg: rgba(255, 255, 255, 0.86);
+
+  /* Borders */
+  --border-color: #e4e4e7;
+  --border-active: #a1a1aa;
+  --admin-border-subtle: #f4f4f5;
+
+  /* Typography */
+  --text-primary: #09090b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  /* Brand & Semantic Accents */
+  --admin-brand: #f6821f;
+  --admin-primary-bg: #09090b;
+  --admin-primary-fg: #ffffff;
+  --admin-primary-hover: #27272a;
+  --accent-green: #059669;
+  --accent-blue: #0070f3;
+  --accent-purple: #7c3aed;
+  --accent-pink: #db2777;
+  --accent-yellow: #d97706;
+  --accent-red: #dc2626;
+  --accent-cyan: #0891b2;
+
+  /* Inputs */
+  --input-bg: #ffffff;
+  --input-border: #d4d4d8;
+  --admin-focus-ring: 0 0 0 3px rgba(0, 112, 243, 0.14);
+
+  /* Shadows */
+  --admin-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --admin-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --admin-shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}
+
+/* Remove retro CRT scanline overlay on admin console */
+body.admin-console::before {
+  display: none !important;
+}
+
+/* Ensure crisp modern fonts on form controls */
+body.admin-console button,
+body.admin-console input,
+body.admin-console select,
+body.admin-console textarea {
+  font-family: var(--admin-font-sans);
+}
+
+body.admin-console code,
+body.admin-console pre,
+body.admin-console .command-box,
+body.admin-console .code-block {
+  font-family: var(--admin-font-mono);
+}
+
+/* --------------------------------------------------------------------------
+   2. Vercel / Cloudflare Top Shell & Sub-Navigation
+   -------------------------------------------------------------------------- */
+body.admin-console .admin-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+}
+
+body.admin-console .admin-topbar-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--admin-header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
+}
+
+body.admin-console .admin-topbar {
+  max-width: 1440px;
+  margin: 0 auto;
+  height: 58px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+body.admin-console .admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+body.admin-console .admin-brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #f6821f 0%, #faad3f 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(246, 130, 31, 0.28);
+}
+
+body.admin-console .admin-brand-sep {
+  color: var(--text-muted);
+  font-weight: 300;
+  font-size: 18px;
+  line-height: 1;
+  user-select: none;
+}
+
+body.admin-console .admin-brand-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.admin-console .admin-brand-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+body.admin-console .admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Language select in topbar */
+body.admin-console .admin-topbar .lang-select-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+body.admin-console .admin-topbar .lang-select-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+body.admin-console .admin-topbar .lang-select-chevron {
+  position: absolute;
+  right: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+body.admin-console .admin-topbar .lang-select {
+  height: 32px;
+  padding: 0 26px 0 28px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-sm);
+  cursor: pointer;
+  min-width: 92px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+body.admin-console .admin-topbar .lang-select:hover {
+  border-color: var(--border-active);
+  background: var(--bg-hover);
+}
+
+/* Segmented Theme Toggle */
+body.admin-console .admin-topbar .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+body.admin-console .admin-topbar .theme-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+body.admin-console .admin-topbar .theme-btn:hover {
+  color: var(--text-primary);
+}
+
+body.admin-console .admin-topbar .theme-btn.active {
+  background: var(--bg-hover-solid);
+  color: var(--text-primary);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .admin-topbar .theme-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+body.admin-console .admin-icon-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+body.admin-console .admin-icon-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--border-active);
+  background: var(--bg-hover);
+}
+
+body.admin-console .admin-icon-btn.is-danger:hover:not(:disabled) {
+  color: var(--accent-red);
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+body.admin-console .admin-site-select {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: var(--admin-radius-sm);
+  max-width: 220px;
+}
+
+/* Sub-navigation Tab Bar (Vercel signature underline tabs) */
+body.admin-console .admin-subnav {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+body.admin-console .admin-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+body.admin-console .admin-subnav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+body.admin-console .admin-subnav-tab::before {
+  content: '';
+  position: absolute;
+  inset: 4px 2px 6px;
+  border-radius: var(--admin-radius-sm);
+  background: transparent;
+  transition: background-color 0.15s ease;
+  z-index: -1;
+}
+
+body.admin-console .admin-subnav-tab:hover {
+  color: var(--text-primary);
+}
+
+body.admin-console .admin-subnav-tab:hover::before {
+  background: var(--bg-hover);
+}
+
+body.admin-console .admin-subnav-tab.active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+body.admin-console .admin-subnav-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--text-primary);
+}
+
+body.admin-console .admin-subnav-tab svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.78;
+}
+
+body.admin-console .admin-subnav-tab.active svg {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   3. Main Workspace Container & KPI Grid
+   -------------------------------------------------------------------------- */
+body.admin-console .container.admin-container {
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+  flex: 1;
+}
+
+/* 4-column Vercel KPI Cards */
+body.admin-console .admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+body.admin-console .admin-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--admin-shadow-sm);
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+body.admin-console .admin-kpi-card:hover {
+  border-color: var(--border-active);
+}
+
+body.admin-console .admin-kpi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+body.admin-console .admin-kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+body.admin-console .admin-kpi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+body.admin-console .admin-kpi-dot.is-online {
+  background: var(--accent-green);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+body.admin-console .admin-kpi-dot.is-offline {
+  background: var(--accent-red);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16);
+}
+
+body.admin-console .admin-kpi-dot.is-brand {
+  background: var(--admin-brand);
+  box-shadow: 0 0 0 3px rgba(246, 130, 31, 0.16);
+}
+
+body.admin-console .admin-kpi-dot.is-blue {
+  background: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+}
+
+body.admin-console .admin-kpi-value {
+  font-family: var(--admin-font-sans);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+/* Main Panel Wrapper */
+body.admin-console .admin-workspace-panel {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+body.admin-console .main-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  padding: 20px;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+/* --------------------------------------------------------------------------
+   4. Buttons (Vercel High-Contrast & Subtle Ghost System)
+   -------------------------------------------------------------------------- */
+body.admin-console .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.admin-console .btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-active);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+body.admin-console .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+body.admin-console .btn-primary {
+  background: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+  border-color: var(--admin-primary-bg);
+  font-weight: 600;
+}
+
+body.admin-console .btn-primary:hover:not(:disabled) {
+  background: var(--admin-primary-hover);
+  border-color: var(--admin-primary-hover);
+  color: var(--admin-primary-fg);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .btn-blue {
+  color: var(--accent-blue);
+  border-color: rgba(59, 130, 246, 0.3);
+  background: rgba(59, 130, 246, 0.06);
+}
+
+body.admin-console .btn-blue:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.5);
+  color: var(--accent-blue);
+}
+
+body.admin-console .btn-green {
+  color: var(--accent-green);
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+body.admin-console .btn-green:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: var(--accent-green);
+}
+
+body.admin-console .btn-red {
+  color: var(--accent-red);
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.06);
+}
+
+body.admin-console .btn-red:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: var(--accent-red);
+}
+
+body.admin-console .btn-sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+body.admin-console .btn-lg {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+
+body.admin-console .btn-icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--admin-radius-sm);
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+body.admin-console .btn-icon:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-color);
+}
+
+body.admin-console .btn-icon.btn-green:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+body.admin-console .btn-icon.btn-blue:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+body.admin-console .btn-icon.btn-red:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* --------------------------------------------------------------------------
+   5. Form Controls (Inputs, Selects, Textareas)
+   -------------------------------------------------------------------------- */
+body.admin-console .form-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+body.admin-console .form-input,
+body.admin-console .form-select,
+body.admin-console .form-textarea,
+body.admin-console .toolbar-input,
+body.admin-console .toolbar-select {
+  background: var(--input-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--input-border);
+  border-radius: var(--admin-radius-sm);
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+body.admin-console .form-input,
+body.admin-console .form-select,
+body.admin-console .toolbar-input,
+body.admin-console .toolbar-select {
+  height: 36px;
+  padding: 0 12px;
+}
+
+body.admin-console .form-textarea {
+  padding: 10px 12px;
+  line-height: 1.55;
+}
+
+body.admin-console .form-input:hover,
+body.admin-console .form-select:hover,
+body.admin-console .form-textarea:hover,
+body.admin-console .toolbar-input:hover,
+body.admin-console .toolbar-select:hover {
+  border-color: var(--border-active);
+}
+
+body.admin-console .form-input:focus,
+body.admin-console .form-select:focus,
+body.admin-console .form-textarea:focus,
+body.admin-console .toolbar-input:focus,
+body.admin-console .toolbar-select:focus {
+  outline: none;
+  border-color: var(--text-primary);
+  box-shadow: var(--admin-focus-ring);
+}
+
+body.admin-console input[type="checkbox"] {
+  accent-color: var(--admin-primary-bg);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   6. Servers Tab: Alerts, Toolbar & Modern Data Table
+   -------------------------------------------------------------------------- */
+body.admin-console .alert,
+body.admin-console .alert-info {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: var(--admin-radius-md);
+  padding: 12px 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 16px;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  margin-bottom: 12px;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .toolbar-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+body.admin-console .batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+body.admin-console .table-wrapper {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  overflow-x: auto;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .terminal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+body.admin-console .terminal-table thead tr {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+body.admin-console.light .terminal-table thead tr {
+  background: #fafafa;
+}
+
+body.admin-console .terminal-table th {
+  padding: 11px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+body.admin-console .terminal-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--admin-border-subtle);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+body.admin-console .terminal-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+body.admin-console .terminal-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+body.admin-console .terminal-table tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+body.admin-console .server-name-link {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+body.admin-console .server-name-link:hover {
+  color: var(--accent-blue);
+  text-decoration: underline;
+}
+
+body.admin-console .server-ip-value,
+body.admin-console .date-text,
+body.admin-console .spec-text {
+  font-family: var(--admin-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+body.admin-console .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+body.admin-console .status-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+body.admin-console .status-pill.is-online {
+  color: var(--accent-green);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+}
+
+body.admin-console .status-pill.is-online .status-pill-dot {
+  background: var(--accent-green);
+}
+
+body.admin-console .status-pill.is-offline {
+  color: var(--accent-red);
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.24);
+}
+
+body.admin-console .status-pill.is-offline .status-pill-dot {
+  background: var(--accent-red);
+}
+
+body.admin-console .badge-tag {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+}
+
+body.admin-console .empty-state {
+  padding: 48px 16px !important;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   7. Settings, Database, Theme Store & Donation Sections
+   -------------------------------------------------------------------------- */
+body.admin-console .settings-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.admin-console .section-title > span:first-child {
+  color: var(--admin-brand);
+  font-size: 13px;
+}
+
+/* Callout Boxes */
+body.admin-console .warning-box {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: var(--admin-radius-md);
+  padding: 14px 16px;
+}
+
+body.admin-console .danger-box {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: var(--admin-radius-md);
+  padding: 14px 16px;
+}
+
+body.admin-console .success-box {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: var(--admin-radius-md);
+  padding: 14px 16px;
+}
+
+/* Theme Store Cards */
+body.admin-console .theme-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+body.admin-console .theme-card:hover {
+  border-color: var(--border-active);
+  box-shadow: var(--admin-shadow-md);
+  transform: translateY(-2px);
+}
+
+body.admin-console .theme-card.active {
+  border-color: var(--admin-brand);
+  box-shadow: 0 0 0 1px var(--admin-brand);
+}
+
+body.admin-console .theme-custom {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-md);
+  padding: 16px;
+}
+
+body.admin-console .theme-tag {
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   8. Modals (Blurred Backdrop & Clean Vercel Dialog)
+   -------------------------------------------------------------------------- */
+body.admin-console .modal-overlay {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+body.admin-console.light .modal-overlay {
+  background: rgba(9, 9, 11, 0.35);
+}
+
+body.admin-console .modal-dialog {
+  background: var(--admin-surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  box-shadow: var(--admin-shadow-lg);
+  padding: 22px 24px;
+}
+
+body.admin-console .modal-header {
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+body.admin-console .modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+body.admin-console .modal-close {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--admin-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  background: transparent;
+  transition: all 0.15s ease;
+}
+
+body.admin-console .modal-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: var(--border-color);
+}
+
+body.admin-console .modal-footer {
+  padding-top: 16px;
+  margin-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+body.admin-console .quota-progress-bar {
+  background: var(--bg-hover-solid);
+  border-radius: 999px;
+  height: 7px;
+  overflow: hidden;
+}
+
+body.admin-console .quota-progress-fill {
+  background: linear-gradient(90deg, var(--admin-brand) 0%, #fb923c 100%);
+  border-radius: 999px;
+}
+
+/* --------------------------------------------------------------------------
+   9. Admin Login Page (Minimalist Vercel / Cloudflare Auth Card)
+   -------------------------------------------------------------------------- */
+body.admin-console .login-overlay {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(246, 130, 31, 0.12), transparent 65%),
+    var(--bg-primary);
+  padding: 24px;
+}
+
+body.admin-console .login-container {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-lg);
+  padding: 32px 28px;
+  box-shadow: var(--admin-shadow-lg);
+}
+
+body.admin-console .login-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+body.admin-console .login-brand-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #f6821f 0%, #faad3f 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  box-shadow: 0 6px 20px rgba(246, 130, 31, 0.28);
+}
+
+body.admin-console .login-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+body.admin-console .login-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+body.admin-console .login-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+body.admin-console .login-input {
+  height: 40px;
+  padding: 0 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--admin-radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.admin-console .login-input:focus {
+  outline: none;
+  border-color: var(--text-primary);
+  box-shadow: var(--admin-focus-ring);
+}
+
+body.admin-console .login-btn {
+  height: 40px;
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+  border: 1px solid var(--admin-primary-bg);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: all 0.15s ease;
+}
+
+body.admin-console .login-btn:hover:not(:disabled) {
+  background: var(--admin-primary-hover);
+  border-color: var(--admin-primary-hover);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .login-btn.passkey-login-btn {
+  margin-top: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  font-weight: 500;
+}
+
+body.admin-console .login-btn.passkey-login-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-active);
+}
+
+body.admin-console .login-error {
+  border-radius: var(--admin-radius-sm);
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--accent-red);
+  font-size: 13px;
+  padding: 10px 12px;
+}
+
+/* --------------------------------------------------------------------------
+   10. Footer & Loading Overlay
+   -------------------------------------------------------------------------- */
+body.admin-console .footer {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-color);
+  border-radius: 0;
+  margin-top: 32px;
+  padding: 18px 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+body.admin-console .footer a {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+body.admin-console .footer a:hover {
+  color: var(--text-primary);
+}
+
+body.admin-console .admin-loading-overlay {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+body.admin-console.light .admin-loading-overlay {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+/* --------------------------------------------------------------------------
+   11. Responsive Adjustments
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  body.admin-console .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  body.admin-console .admin-topbar {
+    padding: 0 14px;
+    height: 54px;
+  }
+
+  body.admin-console .admin-brand-badge,
+  body.admin-console .admin-brand-sep,
+  body.admin-console .admin-btn-label {
+    display: none;
+  }
+
+  body.admin-console .admin-subnav {
+    padding: 0 12px;
+  }
+
+  body.admin-console .container.admin-container {
+    padding: 16px 14px 32px;
+  }
+
+  body.admin-console .admin-kpi-grid {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  body.admin-console .admin-kpi-card {
+    padding: 14px;
+  }
+
+  body.admin-console .admin-kpi-value {
+    font-size: 22px;
+  }
+
+  body.admin-console .settings-section {
+    padding: 16px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. Motion, Micro-Interactions & Lucide Icon Polish
+   -------------------------------------------------------------------------- */
+@keyframes adminFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes adminModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes adminSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes adminPop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.4;
+  }
+  65% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes adminPulseRing {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.04);
+  }
+}
+
+body.admin-console .ui-icon {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+body.admin-console .ui-spin {
+  animation: adminSpin 0.85s linear infinite;
+}
+
+body.admin-console .ui-pop {
+  animation: adminPop 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.admin-console .inline-icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Password toggle button alignment for Lucide Eye/EyeOff */
+body.admin-console .password-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: color 0.15s ease;
+}
+
+body.admin-console .password-toggle:hover {
+  color: var(--text-primary);
+}
+
+/* Empty state polished layout */
+body.admin-console .empty-state-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-muted);
+}
+
+body.admin-console .empty-state-icon {
+  opacity: 0.45;
+}
+
+body.admin-console .flag-fallback-icon {
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+
+/* Staggered KPI card entrance & hover lift */
+body.admin-console .admin-kpi-card {
+  animation: adminFadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.admin-console .admin-kpi-card:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+body.admin-console .admin-kpi-card:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+body.admin-console .admin-kpi-card:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+body.admin-console .admin-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--admin-shadow-md);
+}
+
+body.admin-console .admin-kpi-dot.is-online {
+  animation: adminPulseRing 2.6s ease-in-out infinite;
+}
+
+/* Smooth Tab Content Entrance */
+body.admin-console .tab-content.active {
+  animation: adminFadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Login Card Entrance */
+body.admin-console .login-container {
+  animation: adminModalIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Modal Entrance */
+body.admin-console .modal-overlay.active .modal-dialog {
+  animation: adminModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tactile button press feedback */
+body.admin-console .btn:active:not(:disabled),
+body.admin-console .admin-icon-btn:active:not(:disabled),
+body.admin-console .login-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  body.admin-console .admin-kpi-card,
+  body.admin-console .tab-content.active,
+  body.admin-console .login-container,
+  body.admin-console .modal-overlay.active .modal-dialog,
+  body.admin-console .admin-kpi-dot.is-online,
+  body.admin-console .ui-pop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13. Modern Select Dropdowns (Vercel / shadcn Style)
+   -------------------------------------------------------------------------- */
+body.admin-console select.form-select,
+body.admin-console select.toolbar-select,
+body.admin-console select.version-select,
+body.admin-console select.login-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 15px 15px;
+}
+
+body.admin-console.light select.form-select,
+body.admin-console.light select.toolbar-select,
+body.admin-console.light select.version-select,
+body.admin-console.light select.login-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+body.admin-console select option {
+  background-color: var(--admin-surface-elevated);
+  color: var(--text-primary);
+}
+
+/* Progressive enhancement: Chromium Customizable Select (eliminates ugly OS popup box) */
+@supports (appearance: base-select) {
+  body.admin-console select.form-select,
+  body.admin-console select.toolbar-select,
+  body.admin-console select.version-select,
+  body.admin-console select.login-input,
+  body.admin-console select.lang-select {
+    appearance: base-select;
+    display: inline-flex;
+    align-items: center;
+    background-image: none !important;
+    padding-right: 10px;
+  }
+
+  body.admin-console select.lang-select {
+    padding-right: 26px;
+  }
+
+  body.admin-console select.lang-select::picker-icon {
+    display: none;
+  }
+
+  body.admin-console select.form-select::picker-icon,
+  body.admin-console select.toolbar-select::picker-icon,
+  body.admin-console select.version-select::picker-icon,
+  body.admin-console select.login-input::picker-icon {
+    content: "";
+    width: 15px;
+    height: 15px;
+    margin-left: auto;
+    flex-shrink: 0;
+    background-color: var(--text-muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
+  }
+
+  body.admin-console select.form-select:open::picker-icon,
+  body.admin-console select.toolbar-select:open::picker-icon,
+  body.admin-console select.version-select:open::picker-icon,
+  body.admin-console select.login-input:open::picker-icon {
+    transform: rotate(180deg);
+    background-color: var(--text-primary);
+  }
+
+  body.admin-console select.form-select::picker(select),
+  body.admin-console select.toolbar-select::picker(select),
+  body.admin-console select.version-select::picker(select),
+  body.admin-console select.login-input::picker(select),
+  body.admin-console select.lang-select::picker(select) {
+    appearance: base-select;
+    background: var(--admin-surface-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--admin-radius-md);
+    padding: 4px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    box-shadow: var(--admin-shadow-md);
+    font-family: var(--admin-font-sans);
+    font-size: 13px;
+    min-width: anchor-size(width);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), overlay 0.15s allow-discrete, display 0.15s allow-discrete;
+  }
+
+  body.admin-console select::picker(select):popover-open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    body.admin-console select::picker(select):popover-open {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  body.admin-console select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    color: var(--text-primary);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+  }
+
+  body.admin-console select option:hover,
+  body.admin-console select option:focus {
+    background: var(--bg-hover);
+  }
+
+  body.admin-console select option:checked {
+    font-weight: 500;
+    background: var(--bg-hover);
+  }
+
+  body.admin-console select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   14. Minimalist HelpTooltip Trigger & Floating Panel
+   -------------------------------------------------------------------------- */
+body.admin-console .help-tooltip-trigger {
+  width: 16px;
+  height: 16px;
+  font-family: var(--admin-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  cursor: help;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+body.admin-console .help-tooltip-trigger:hover,
+body.admin-console .help-tooltip-trigger:focus-visible,
+body.admin-console .help-tooltip.is-open .help-tooltip-trigger {
+  background: var(--bg-hover-solid);
+  border-color: var(--border-active);
+  color: var(--text-primary);
+  transform: none;
+  box-shadow: none;
+}
+
+body.admin-console .help-tooltip-panel {
+  background: var(--admin-surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-md);
+  color: var(--text-primary);
+  font-family: var(--admin-font-sans);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 10px 12px;
+  box-shadow: var(--admin-shadow-md);
+  animation: adminFadeSlideUp 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.admin-console .help-tooltip-panel::before {
+  background: var(--admin-surface-elevated);
+  border-color: var(--border-color);
+}
+
+body.admin-console .help-tooltip-link {
+  color: var(--accent-blue);
+}
+
+/* --------------------------------------------------------------------------
+   15. Vercel / Cloudflare Toggle Switch Rows (Replaces Loose Checkboxes)
+   -------------------------------------------------------------------------- */
+body.admin-console .checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  margin-bottom: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+body.admin-console.light .checkbox-item {
+  background: #fafafa;
+}
+
+body.admin-console .checkbox-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+body.admin-console .checkbox-item:has(input[type="checkbox"]:checked) {
+  background: var(--bg-card);
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+body.admin-console .checkbox-item.form-group {
+  margin-bottom: 0;
+}
+
+/* Tighten vertical rhythm when a form-group only wraps a toggle row */
+body.admin-console .form-group:has(> .checkbox-item:only-child) {
+  margin-bottom: 8px;
+}
+
+body.admin-console .form-row:has(.checkbox-item) {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+body.admin-console .checkbox-item label {
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+body.admin-console .checkbox-item label b {
+  font-weight: 600;
+  color: inherit;
+}
+
+body.admin-console .checkbox-item .help-tooltip {
+  margin-left: auto;
+}
+
+/* Pure CSS Modern Toggle Switch inside .checkbox-item */
+body.admin-console .checkbox-item input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  min-width: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+
+body.admin-console.light .checkbox-item input[type="checkbox"] {
+  background: #d4d4d8;
+  border-color: transparent;
+}
+
+body.admin-console .checkbox-item input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+
+body.admin-console .checkbox-item input[type="checkbox"]:checked {
+  background: var(--admin-primary-bg);
+  border-color: var(--admin-primary-bg);
+}
+
+body.admin-console .checkbox-item input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+  background: var(--admin-primary-fg);
+}
+
+body.admin-console .checkbox-item input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--admin-focus-ring);
+}
+
+body.admin-console .checkbox-item input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   16. Notification Channel & Nested Rule Panels (Clean Light & Dark Surface)
+   -------------------------------------------------------------------------- */
+body.admin-console .resource-alert-rule {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-md);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+body.admin-console.light .resource-alert-rule {
+  background: #fafafa;
+  border-color: #e4e4e7;
+}
+
+body.admin-console .resource-alert-rule-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+body.admin-console .resource-alert-empty {
+  background: var(--bg-secondary);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--admin-radius-md);
+  color: var(--text-muted);
+}
+
+body.admin-console.light .resource-alert-empty {
+  background: #fafafa;
+}
+
+/* --------------------------------------------------------------------------
+   17. WSS Schedule Grid (Modern Compact Vercel Matrix)
+   -------------------------------------------------------------------------- */
+body.admin-console .wss-schedule {
+  margin: 4px 0 16px;
+  padding: 14px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--admin-radius-md);
+}
+
+body.admin-console.light .wss-schedule {
+  background: #fafafa;
+  border-color: #e4e4e7;
+}
+
+body.admin-console .wss-schedule-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+body.admin-console .wss-schedule-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+body.admin-console .wss-schedule-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+body.admin-console .wss-schedule-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+body.admin-console .wss-schedule-actions .btn {
+  width: auto !important;
+  flex: none !important;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+body.admin-console .wss-hour-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.admin-console .wss-hour-option span {
+  height: 32px;
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--admin-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.admin-console .wss-hour-option:hover span {
+  border-color: var(--border-active);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+body.admin-console .wss-hour-option:active span {
+  transform: scale(0.96);
+}
+
+body.admin-console .wss-hour-option input:checked + span {
+  background: var(--admin-primary-bg);
+  border-color: var(--admin-primary-bg);
+  color: var(--admin-primary-fg);
+  font-weight: 600;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+body.admin-console .wss-hour-option input:focus-visible + span {
+  outline: none;
+  box-shadow: var(--admin-focus-ring);
+}
+
+@media (max-width: 640px) {
+  body.admin-console .wss-hour-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

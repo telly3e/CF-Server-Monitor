@@ -1,3 +1,5 @@
+import { normalizeCaptchaProvider, verifyPowToken } from './powCaptcha.js';
+
 /**
  * 公共工具函数模块
  * 统一存放各处重复定义的函数
@@ -40,6 +42,18 @@ export async function verifyTurnstileToken(token, secretKey) {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * 统一验证人机验证码 Token（支持自托管 PoW 与 Cloudflare Turnstile）
+ */
+export async function verifyCaptchaToken(token, env, sys) {
+  const provider = normalizeCaptchaProvider(sys && sys.captcha_provider);
+  if (provider === 'pow') {
+    return verifyPowToken(token, env, sys);
+  }
+  const secretKey = (sys && sys.turnstile_secret_key) || '';
+  return verifyTurnstileToken(token, secretKey);
 }
 
 /**

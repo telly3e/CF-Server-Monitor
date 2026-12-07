@@ -139,8 +139,8 @@
           <p v-if="trafficResetErrorMessage" class="text-red text-sm" style="margin: 0 0 6px 0;">
             {{ trafficResetErrorMessage }}
           </p>
-          <p v-else-if="trafficCyclePreviewText" class="text-secondary text-sm" style="margin: 0 0 6px 0;">
-            📅 {{ trafficCyclePreviewText }}
+          <p v-else-if="trafficCyclePreviewText" class="text-secondary text-sm inline-icon-text" style="margin: 0 0 6px 0;">
+            <Calendar :size="13" /> {{ trafficCyclePreviewText }}
           </p>
         </div>
       </div>
@@ -323,6 +323,7 @@
 
 <script setup>
 import { computed, watch } from 'vue'
+import { Calendar } from '@lucide/vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 import { PING_NODE_FIELDS, validatePingNode } from '../../../utils/pingNode.js'
 import { currentLang } from '../../../utils/i18n.js'

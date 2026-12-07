@@ -4,13 +4,13 @@
       <div class="alert-line">
         <span>{{ trans.installCommand }}</span>
         <HelpTooltip>
-          <span>{{ trans.clickToCopy }} <strong>📋</strong> {{ trans.installCommand }}</span>
+          <span class="inline-icon-text">{{ trans.clickToCopy }} <Copy :size="13" /> {{ trans.installCommand }}</span>
         </HelpTooltip>
       </div>
     </div>
 
     <div class="toolbar">
-      <input type="text" v-model="newServerName" class="toolbar-input" :placeholder="'> ' + trans.serverName + '...'">
+      <input type="text" v-model="newServerName" class="toolbar-input" :placeholder="trans.serverName + '...'">
       <div class="toolbar-select-wrapper">
         <select v-model="selectedServerGroup" class="toolbar-select">
           <option v-for="group in serverGroupOptions" :key="group.value" :value="group.value">{{ group.label }}</option>
@@ -25,15 +25,15 @@
         >
         <button v-if="newServerGroup" @click="newServerGroup = ''" class="toolbar-select-clear" aria-label="Clear">✕</button>
       </div>
-      <button @click="$emit('add-server')" class="btn btn-primary">+ {{ trans.addServer }}</button>
-      <button @click="$emit('auto-discovery-cmd')" class="btn">🤖 {{ trans.autoAdd }}</button>
+      <button @click="$emit('add-server')" class="btn btn-primary"><Plus :size="15" /> {{ trans.addServer }}</button>
+      <button @click="$emit('auto-discovery-cmd')" class="btn"><Bot :size="15" /> {{ trans.autoAdd }}</button>
     </div>
 
     <div class="batch-actions">
-      <button @click="$emit('batch-edit')" class="btn btn-blue" :disabled="selectedServers.length === 0">✏️ {{ trans.batchEdit }}</button>
-      <button @click="$emit('batch-delete')" class="btn btn-red">🗑 {{ trans.batchDelete }}</button>
-      <button @click="$emit('toggle-select-all')" class="btn">☐ {{ trans.toggleAll }}</button>
-      <button @click="$emit('refresh-cache')" class="btn" :disabled="cacheRefreshing">{{ cacheRefreshing ? '⏳' : '🔄' }} {{ trans.refreshCache }}</button>
+      <button @click="$emit('batch-edit')" class="btn btn-blue" :disabled="selectedServers.length === 0"><Pencil :size="14" /> {{ trans.batchEdit }}</button>
+      <button @click="$emit('batch-delete')" class="btn btn-red"><Trash2 :size="14" /> {{ trans.batchDelete }}</button>
+      <button @click="$emit('toggle-select-all')" class="btn"><CheckSquare :size="14" /> {{ trans.toggleAll }}</button>
+      <button @click="$emit('refresh-cache')" class="btn" :disabled="cacheRefreshing"><RefreshCw :size="14" :class="{ 'ui-spin': cacheRefreshing }" /> {{ trans.refreshCache }}</button>
     </div>
 
     <div class="table-wrapper">
@@ -60,7 +60,12 @@
         </thead>
         <tbody>
           <tr v-if="servers.length === 0">
-            <td colspan="14" class="empty-state"><span class="empty-icon">📦</span> {{ trans.noServers }}</td>
+            <td colspan="14" class="empty-state">
+              <div class="empty-state-inner">
+                <ServerOff :size="28" class="empty-state-icon" />
+                <span>{{ trans.noServers }}</span>
+              </div>
+            </td>
           </tr>
           <tr
             v-for="server in servers"
@@ -85,7 +90,7 @@
                   <OsIcon :os="server.os" />
                 </span>
                 <span v-else class="country-os-icons">
-                  <span class="flag-fallback">🏳️</span>
+                  <Globe :size="14" class="flag-fallback-icon" />
                   <OsIcon :os="server.os" />
                 </span>
                 <a
@@ -153,14 +158,24 @@
               >{{ server.agent_version || '●' }}</span>
             </td>
             <td>
-              <span :style="{ color: server.is_online ? 'var(--accent-green)' : 'var(--accent-red)' }" class="font-bold">{{ (server.is_online ? '● ' + trans.online : '● ' + trans.offline).toUpperCase() }}</span>
+              <span class="status-pill" :class="server.is_online ? 'is-online' : 'is-offline'">
+                <span class="status-pill-dot"></span>
+                {{ server.is_online ? trans.online : trans.offline }}
+              </span>
             </td>
             <td>
               <div class="action-group">
                 <div class="action-btns">
-                  <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :aria-label="trans.copy">{{ copiedServerId === server.id ? '✅' : '📋' }}</button>
-                  <button @click="$emit('edit', server)" class="btn btn-icon btn-blue" :aria-label="trans.edit">✏️</button>
-                  <button @click="$emit('delete', server.id)" class="btn btn-icon btn-red" :aria-label="trans.delete">🗑️</button>
+                  <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :aria-label="trans.copy" :title="trans.copy">
+                    <Check v-if="copiedServerId === server.id" :size="14" class="ui-pop" />
+                    <Copy v-else :size="14" />
+                  </button>
+                  <button @click="$emit('edit', server)" class="btn btn-icon btn-blue" :aria-label="trans.edit" :title="trans.edit">
+                    <Pencil :size="14" />
+                  </button>
+                  <button @click="$emit('delete', server.id)" class="btn btn-icon btn-red" :aria-label="trans.delete" :title="trans.delete">
+                    <Trash2 :size="14" />
+                  </button>
                 </div>
               </div>
             </td>
@@ -177,6 +192,7 @@ import { getFlagRegionCode, formatBytes } from '../../../utils/api'
 import { getPublicAssetUrl } from '../../../utils/config'
 import { currentLang } from '../../../utils/i18n'
 import { detectBillingCycle, detectCurrencySymbol, getBillingCycleOption, getLocalizedOptionField, isEnabledFlag, isFreePrice, normalizeCurrency, normalizePrice } from '../../../utils/server.js'
+import { Bot, Check, CheckSquare, Copy, Globe, Pencil, Plus, RefreshCw, ServerOff, Trash2 } from '@lucide/vue'
 import OsIcon from '../../../components/OsIcon.vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 

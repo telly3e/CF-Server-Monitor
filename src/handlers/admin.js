@@ -12,7 +12,8 @@ import {
   resolveTrafficCycleWindow,
   validateServerTrafficResetConfig
 } from '../utils/traffic.js';
-import { verifyTurnstileToken, hashPassword } from '../utils/common.js';
+import { verifyCaptchaToken, hashPassword } from '../utils/common.js';
+import { normalizeCaptchaProvider, normalizePowDifficulty } from '../utils/powCaptcha.js';
 import { AppError, createSuccessResponse, createBadRequestResponse, createUnauthorizedResponse, createErrorResponse } from '../utils/errors.js';
 import { addServerColumns } from '../database/updateDatabase.js';
 import { clearResourceAlertState, isSmtpNotificationTarget, sendNotification } from '../services/notification.js';
@@ -506,9 +507,9 @@ async function handleLoginAction({ request, env, sys, data }) {
 
   if ((turnstileEnabled || turnstileLoginEnabled) && !appPasswordBypassesTurnstile) {
     const turnstileToken = request.headers.get('X-Turnstile-Token');
-    const isTurnstileVerified = await verifyTurnstileToken(turnstileToken, turnstileSecretKey);
+    const isCaptchaVerified = await verifyCaptchaToken(turnstileToken, env, sys);
 
-    if (!isTurnstileVerified) {
+    if (!isCaptchaVerified) {
       return createErrorResponse(new AppError('verificationFailed', 403));
     }
   }
@@ -896,8 +897,16 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
         return createBadRequestResponse('invalidThemeUrl');
       }
 
-      // 如果 turnstile_enabled 或 turnstile_login_enabled 开启，验证 turnstile_site_key 和 turnstile_secret_key 都不为空
-      if (settings.turnstile_enabled === 'true' || settings.turnstile_enabled === true || settings.turnstile_login_enabled === 'true' || settings.turnstile_login_enabled === true) {
+      if (settings.captcha_provider !== undefined) {
+        settings.captcha_provider = normalizeCaptchaProvider(settings.captcha_provider);
+      }
+      if (settings.pow_difficulty !== undefined) {
+        settings.pow_difficulty = normalizePowDifficulty(settings.pow_difficulty);
+      }
+
+      // 如果使用 Cloudflare Turnstile 且开启了验证，要求 turnstile_site_key 和 turnstile_secret_key 都不为空
+      const effectiveCaptchaProvider = normalizeCaptchaProvider(settings.captcha_provider ?? sys?.captcha_provider);
+      if (effectiveCaptchaProvider !== 'pow' && (settings.turnstile_enabled === 'true' || settings.turnstile_enabled === true || settings.turnstile_login_enabled === 'true' || settings.turnstile_login_enabled === true)) {
         if (!settings.turnstile_site_key || settings.turnstile_site_key.trim().length === 0) {
           return createBadRequestResponse('turnstileSiteKeyRequired');
         }
